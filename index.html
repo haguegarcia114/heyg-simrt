@@ -157,6 +157,8 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
     <label>GALLERY URL<input id="sGallery" placeholder="https://your-site.netlify.app/gallery.html"></label>
     <div class="foot"><span style="display:flex;gap:8px"><button class="btn" id="clearBtn" onclick="clearGuests()">CLEAR GUESTS</button><button class="btn" onclick="openReport()">REPORT.EXE</button></span>
       <span style="display:flex;gap:8px"><button class="btn" onclick="closeSetup()">CANCEL</button><button class="btn hot" onclick="saveSetup()">SAVE</button></span></div>
+    <p id="cloudErr" style="margin-top:8px;font-size:18px;color:var(--acc);overflow-wrap:anywhere"></p>
+    <button class="btn" style="margin-top:6px" onclick="retryNow()">RETRY UPLOADS NOW</button>
     <p class="hint" style="margin-top:8px">Settings save on this machine. Shortcuts: S setup · D report · G guests · P snap · M mic.</p>
   </div></div></div>
 
@@ -766,10 +768,14 @@ const storyCv = document.createElement('canvas'); storyCv.width=1080; storyCv.he
 const upCard = document.createElement('canvas'); upCard.width=1080; upCard.height=1350;
 function saveStory(){ const g = me || guests[guests.length-1]; if (!g) return; drawStory(g, storyCv.getContext('2d'));
   const a=document.createElement('a'); a.download=`0kcomputah-story-${slug(g.name)}.png`; a.href=storyCv.toDataURL('image/png'); a.click(); logEv('story_save',{guest:g.id}); }
+function normUrl(u){ u=String(u||'').trim().replace(/\s+/g,''); if (!u) return ''; if (!/^[a-z]+:\/\//i.test(u)) u='https://'+u; return u; }
+function phoneSafe(u){ return /^https:\/\/[^/]+\.[^/]+/i.test(u) && !/localhost|127\.0\.0\.1|^file:/i.test(u); }
 function drawGuestQR(g){
   const box=document.getElementById('qrWin');
-  if (!CONFIG.galleryUrl || typeof qrcode==='undefined'){ box.style.display='none'; return; } box.style.display='';
-  const url = `${CONFIG.galleryUrl}?e=${encodeURIComponent(g.eventId)}&g=${encodeURIComponent(g.id)}`;
+  const gurl = normUrl(CONFIG.galleryUrl);
+  if (!gurl || typeof qrcode==='undefined'){ box.style.display='none'; return; } box.style.display='';
+  if (!phoneSafe(gurl)){ box.querySelector('span').textContent='GALLERY URL MUST BE A PUBLIC https:// LINK (PRESS S)'; }
+  const url = `${gurl}?e=${encodeURIComponent(g.eventId)}&g=${encodeURIComponent(g.id)}`;
   const q = qrcode(0,'M'); q.addData(url); q.make();
   const n=q.getModuleCount(), cell=Math.floor(180/(n+4)), off=Math.floor((180-cell*n)/2), c=document.getElementById('guestQR').getContext('2d');
   c.fillStyle='#fff'; c.fillRect(0,0,180,180); c.fillStyle=INK;
@@ -778,10 +784,10 @@ function drawGuestQR(g){
 
 /* ---------- CLOUD: Supabase upload with offline queue ---------- */
 const PENDING = new Set(store.get('okc_pending',[]));
-let sb=null, flushing=false;
-async function getSB(){ if (sb) return sb; if (!CONFIG.supabaseUrl || !CONFIG.supabaseKey) return null;
+let sb=null, flushing=false, lastErr='';
+async function getSB(){ if (sb) return sb; if (!CONFIG.supabaseUrl || !CONFIG.supabaseKey){ lastErr='Supabase URL or key missing in setup'; return null; }
   try{ const m = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-    sb = m.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {auth:{persistSession:false}}); }catch(e){ console.warn('supabase load failed',e); return null; }
+    sb = m.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {auth:{persistSession:false}}); }catch(e){ lastErr='Could not load Supabase library (offline?)'; console.warn('supabase load failed',e); return null; }
   return sb; }
 const toBlob = cv => new Promise(r=>cv.toBlob(r,'image/png'));
 async function uploadGuest(g){
@@ -800,15 +806,18 @@ async function uploadGuest(g){
 async function flushUploads(){
   if (flushing || !PENDING.size){ cloudStatus(); return; } flushing=true;
   for (const id of [...PENDING]){ const g = guests.find(x=>x.id===id); if (!g){ PENDING.delete(id); continue; }
-    try{ if (await uploadGuest(g)){ PENDING.delete(id); logEv('upload_ok',{guest:id}); } else break; }
-    catch(e){ logEv('upload_fail',{guest:id,reason:String(e.message||e).slice(0,80)}); console.warn(e); break; } }
+    try{ if (await uploadGuest(g)){ lastErr=''; PENDING.delete(id); logEv('upload_ok',{guest:id}); } else break; }
+    catch(e){ lastErr=String(e.message||e); logEv('upload_fail',{guest:id,reason:lastErr.slice(0,80)}); console.warn('UPLOAD FAILED:',e); break; } }
   store.set('okc_pending',[...PENDING]); flushing=false; cloudStatus(); }
 async function syncLogs(){ const s = await getSB(); if (!s) return; const from = store.get('okc_logsync',0), rows = LOG.slice(from, from+500); if (!rows.length) return;
   const {error} = await s.from('event_logs').insert(rows.map(r=>({event_id:r.event, t:new Date(r.t).toISOString(), type:r.type, data:r})));
   if (!error) store.set('okc_logsync', from+rows.length); else console.warn(error); }
 function cloudStatus(){ const el=document.getElementById('cloud'); if (!el) return;
-  el.textContent = !CONFIG.supabaseUrl ? 'LOCAL' : (PENDING.size ? `${PENDING.size} QUEUED` : 'SYNCED'); }
+  el.textContent = !CONFIG.supabaseUrl ? 'LOCAL' : (PENDING.size ? `${PENDING.size} QUEUED${lastErr?' ⚠':''}` : 'SYNCED');
+  const box=document.getElementById('cloudErr'); if (box) box.textContent = lastErr ? 'LAST UPLOAD ERROR: '+lastErr : (PENDING.size?'Uploads waiting — retrying every 30s.':'Cloud OK.'); }
 setInterval(()=>{ flushUploads(); syncLogs(); }, 30000);
+async function retryNow(){ sb=null; document.getElementById('cloudErr').textContent='Retrying…'; await flushUploads(); }
+window.retryNow = retryNow;
 
 /* ---------- REPORT.EXE ---------- */
 function evRows(){ const e=evId(); return LOG.filter(r=>r.event===e); }
@@ -859,14 +868,14 @@ let rosterOn=false; function toggleRoster(){ rosterOn=!rosterOn; document.getEle
 function openSetup(){ const $=id=>document.getElementById(id);
   $('sTheme').innerHTML = Object.keys(THEMES).map(k=>`<option ${k===CONFIG.theme?'selected':''}>${k}</option>`).join('');
   $('sVenue').value=CONFIG.venueName; $('sEvent').value=CONFIG.eventName; $('sCrews').value=CONFIG.crews.join(', '); $('sBpm').value=CONFIG.bpm; $('sMax').value=CONFIG.maxOnFloor; $('sEventId').value=CONFIG.eventId; $('sSbUrl').value=CONFIG.supabaseUrl; $('sSbKey').value=CONFIG.supabaseKey; $('sGallery').value=CONFIG.galleryUrl;
-  $('clearBtn').textContent='CLEAR GUESTS'; $('setup').classList.add('on'); }
+  $('clearBtn').textContent='CLEAR GUESTS'; cloudStatus(); $('setup').classList.add('on'); }
 function closeSetup(){ document.getElementById('setup').classList.remove('on'); }
 function saveSetup(){ const $=id=>document.getElementById(id);
   CONFIG.venueName=$('sVenue').value.toUpperCase()||DEFAULTS.venueName; CONFIG.eventName=$('sEvent').value.toUpperCase()||DEFAULTS.eventName;
   CONFIG.theme=$('sTheme').value; CONFIG.crews=$('sCrews').value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean).slice(0,10); if(!CONFIG.crews.length) CONFIG.crews=DEFAULTS.crews;
   CONFIG.bpm=Math.min(180,Math.max(70,+$('sBpm').value||124)); CONFIG.maxOnFloor=Math.min(80,Math.max(5,+$('sMax').value||40));
   draft.group=Math.min(draft.group,CONFIG.crews.length-1);
-  CONFIG.eventId=slug($('sEventId').value); CONFIG.supabaseUrl=$('sSbUrl').value.trim().replace(/\/$/,''); CONFIG.supabaseKey=$('sSbKey').value.trim(); CONFIG.galleryUrl=$('sGallery').value.trim(); sb=null;
+  CONFIG.eventId=slug($('sEventId').value); CONFIG.supabaseUrl=(()=>{ const u=$('sSbUrl').value.trim(), d=u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i); if (d) return `https://${d[1]}.supabase.co`; const m=u.match(/^https?:\/\/[^/]+/i); return m?m[0].replace(/^http:/,'https:'):u; })(); CONFIG.supabaseKey=$('sSbKey').value.trim(); CONFIG.galleryUrl=normUrl($('sGallery').value); sb=null;
   const {venueName,eventName,theme,crews,bpm,maxOnFloor,eventId,supabaseUrl,supabaseKey,galleryUrl}=CONFIG; store.set('okc_config',{venueName,eventName,theme,crews,bpm,maxOnFloor,eventId,supabaseUrl,supabaseKey,galleryUrl}); cloudStatus(); flushUploads();
   applyTheme(); closeSetup(); }
 function clearGuests(){ const b=document.getElementById('clearBtn'); if (b.textContent!=='SURE? CLICK AGAIN'){ b.textContent='SURE? CLICK AGAIN'; return; }
