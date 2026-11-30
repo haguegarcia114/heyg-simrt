@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HOUSE_PARTY.EXE — 0kcomputah</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      font-family: "Courier New", monospace;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #08080a;
+    }
+
+    canvas#worldCanvas {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    /* 1-Bit Monochrome Retro Window Styling (Inspired by ui map.jpg) */
+    .retro-win {
+      background: #eef0ec;
+      border: 3px solid #111111;
+      /* Dithered offset drop shadow */
+      box-shadow: 6px 6px 0px #111111, 8px 8px 0px rgba(255, 255, 255, 0.25);
+      color: #111111;
+    }
+
+    .retro-titlebar {
+      background: #eef0ec;
+      border-bottom: 3px solid #111111;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-transform: uppercase;
+    }
+
+    .retro-close {
+      background: #111111;
+      color: #eef0ec;
+      border: none;
+      width: 20px;
+      height: 20px;
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .retro-close:hover {
+      background: #dc2626;
+      color: #fff;
+    }
+
+    .retro-btn {
+      background: #eef0ec;
+      color: #111111;
+      border: 2px solid #111111;
+      box-shadow: 3px 3px 0px #111111;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+
+    .retro-btn:hover {
+      background: #111111;
+      color: #eef0ec;
+    }
+
+    .retro-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #111111;
+    }
+
+    .retro-btn.red-accent {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .retro-btn.red-accent:hover {
+      background: #991b1b;
+    }
+
+    /* Bottom Floating Command Bar */
+    .hud-dock {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      z-index: 20;
+      white-space: nowrap;
+    }
+
+    .blink-prompt {
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+      animation: stepBlink 1s steps(2, start) infinite;
+    }
+
+    @keyframes stepBlink {
+      to { opacity: 0.3; }
+    }
+
+    /* Segmented Block Progress Bar */
+    .block-meter {
+      display: flex;
+      gap: 3px;
+      padding: 3px;
+      border: 2px solid #111111;
+      background: #ffffff;
+      height: 18px;
+      width: 140px;
+    }
+
+    .block-seg {
+      flex: 1;
+      background: #111111;
+    }
+
+    .block-seg.empty {
+      background: transparent;
+    }
+
+    /* Avatar Creator Modal (1-Bit Windows Style) */
+    .creator-modal {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(92vw, 660px);
+      z-index: 30;
+      display: none;
+      flex-direction: column;
+    }
+
+    .creator-grid {
+      display: grid;
+      grid-template-columns: 185px 1fr;
+      gap: 12px;
+      padding: 12px;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 6px 6px;
+    }
+
+    .sprite-stage {
+      background: #ffffff;
+      border: 3px solid #111111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 8px;
+    }
+
+    canvas#previewCanvas {
+      width: 120px;
+      height: 120px;
+      image-rendering: pixelated;
+    }
+
+    .attr-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .attr-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #eef0ec;
+      border: 2px solid #111111;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .attr-row.selected {
+      background: #111111;
+      color: #eef0ec;
+    }
+
+    .attr-row.selected .step-btn {
+      background: #eef0ec;
+      color: #111111;
+    }
+
+    .step-btn {
+      background: #111111;
+      color: #eef0ec;
+      border: none;
+      width: 24px;
+      height: 22px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .name-input {
+      width: 150px;
+      padding: 3px 6px;
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid #111111;
+      background: #ffffff;
+      color: #111111;
+    }
+
+    .creator-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-top: 3px solid #111111;
+      background: #eef0ec;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    /* Guest Roster Window with Remove Buttons */
+    .roster-modal {
+      position: fixed;
+      top: 52px;
+      right: 18px;
+      width: 270px;
+      max-height: 74vh;
+      z-index: 25;
+      display: none;
+      flex-direction: column;
+    }
+
+    .roster-scroll {
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 58vh;
+    }
+
+    .roster-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 2px solid #111111;
+      background: #ffffff;
+      padding: 4px 6px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .del-btn {
+      background: #dc2626;
+      color: #fff;
+      border: 2px solid #111111;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .del-btn:hover {
+      background: #111111;
+    }
+
+    /* Pixel Snap Card Modal */
+    .snap-modal {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 32;
+      display: none;
+      flex-direction: column;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="worldCanvas"></canvas>
+
+  <!-- Bottom 1-Bit Monochrome Command Bar -->
+  <div class="retro-win hud-dock" id="hudDock">
+    <span class="blink-prompt" onclick="openCreator()">▶ PRESS [ENTER] TO JOIN PARTY</span>
+    <button class="retro-btn" id="micBtn" onclick="toggleAudioReactive()">🎤 MIC SYNC: OFF</button>
+    <button class="retro-btn" onclick="openSnapCard()">📸 SNAP CARD</button>
+    <button class="retro-btn" onclick="toggleRoster()">👥 GUESTS.EXE (<span id="guestCountBadge">0</span>)</button>
+  </div>
+
+  <!-- Guest Roster Window with Remove Button -->
+  <div class="retro-win roster-modal" id="rosterModal">
+    <div class="retro-titlebar">
+      <span>GUESTS.EXE</span>
+      <button class="retro-close" onclick="toggleRoster()">X</button>
+    </div>
+    <div class="roster-scroll" id="rosterList"></div>
+  </div>
+
+  <!-- 2-Minute Arcade Avatar Builder Modal -->
+  <div class="retro-win creator-modal" id="creatorModal">
+    <div class="retro-titlebar">
+      <span>CHAR_MAKER.EXE — 0KCOMPUTAH</span>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div class="block-meter" id="timerMeter" title="Time Remaining"></div>
+        <span id="timerLabel" style="font-size:12px;">02:00</span>
+        <button class="retro-close" onclick="closeCreator()">X</button>
+      </div>
+    </div>
+
+    <div class="creator-grid">
+      <div class="sprite-stage">
+        <span style="font-size:11px; font-weight:900;">AVATAR.SPR</span>
+        <canvas id="previewCanvas" width="32" height="32"></canvas>
+        <span id="previewCrew" style="font-size:12px; font-weight:900;">[BARKADA]</span>
+        <button class="retro-btn" style="width:100%;" onclick="randomizeAvatar()">🎲 RANDOM [R]</button>
+      </div>
+
+      <div class="attr-list">
+        <div class="attr-row selected" data-row="0">
+          <span>NAME</span>
+          <input type="text" id="inputName" class="name-input" maxlength="10" value="JULES" oninput="syncPreview()">
+        </div>
+
+        <div class="attr-row" data-row="1">
+          <span>GROUP / CREW</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="step-btn" onclick="cycleOption('group', -1)">◀</button>
+            <span id="valGroup" style="min-width:105px; text-align:center;">BARKADA</span>
+            <button class="step-btn" onclick="cycleOption('group', 1)">▶</button>
+          </div>
+        </div>
+
+        <div class="attr-row" data-row="2">
+          <span>SKIN TONE</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="step-btn" onclick="cycleOption('skin', -1)">◀</button>
+            <span id="valSkin" style="min-width:105px; text-align:center;">Warm Tan</span>
+            <button class="step-btn" onclick="cycleOption('skin', 1)">▶</button>
+          </div>
+        </div>
+
+        <div class="attr-row" data-row="3">
+          <span>HAIR STYLE</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="step-btn" onclick="cycleOption('hairStyle', -1)">◀</button>
+            <span id="valHairStyle" style="min-width:105px; text-align:center;">Cap + Crop</span>
+            <button class="step-btn" onclick="cycleOption('hairStyle', 1)">▶</button>
+          </div>
+        </div>
+
+        <div class="attr-row" data-row="4">
+          <span>HAIR COLOR</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="step-btn" onclick="cycleOption('hairColor', -1)">◀</button>
+            <span id="valHairColor" style="min-width:105px; text-align:center;">Jet Black</span>
+            <button class="step-btn" onclick="cycleOption('hairColor', 1)">▶</button>
+          </div>
+        </div>
+
+        <div class="attr-row" data-row="5">
+          <span>EXPRESSION</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="step-btn" onclick="cycleOption('expression', -1)">◀</button>
+            <span id="valExpression" style="min-width:105px; text-align:center;">Chill</span>
+            <button class="step-btn" onclick="cycleOption('expression', 1)">▶</button>
+          </div>
+        </div>
+
+        <div class="attr-row" data-row="6">
+          <span>TOP</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="step-btn" onclick="cycleOption('top', -1)">◀</button>
+            <span id="valTop" style="min-width:105px; text-align:center;">Red Bomber</span>
+            <button class="step-btn" onclick="cycleOption('top', 1)">▶</button>
+          </div>
+        </div>
+
+        <div class="attr-row" data-row="7">
+          <span>BOTTOM</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="step-btn" onclick="cycleOption('bottom', -1)">◀</button>
+            <span id="valBottom" style="min-width:105px; text-align:center;">Black Slacks</span>
+            <button class="step-btn" onclick="cycleOption('bottom', 1)">▶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="creator-footer">
+      <span>JOYSTICK: ↑↓ ROW / ←→ PICK | [ENTER] SPAWN</span>
+      <div style="display:flex; gap:8px;">
+        <button class="retro-btn" onclick="closeCreator()">CANCEL</button>
+        <button class="retro-btn red-accent" onclick="spawnPlayerAvatar()">ENTER PARTY ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pixel Guest Card Snapshot Window -->
+  <div class="retro-win snap-modal" id="snapModal">
+    <div class="retro-titlebar">
+      <span>CAPTURED_PASS.EXE</span>
+      <button class="retro-close" onclick="closeSnapCard()">X</button>
+    </div>
+    <div style="padding:10px; display:flex; flex-direction:column; gap:8px; align-items:center;">
+      <canvas id="cardCanvas" width="360" height="450" style="border:3px solid #111; image-rendering:pixelated;"></canvas>
+      <div style="display:flex; gap:8px; width:100%;">
+        <button class="retro-btn" style="flex:1;" onclick="closeSnapCard()">CLOSE</button>
+        <button class="retro-btn red-accent" style="flex:1;" onclick="downloadCard()">💾 SAVE PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('worldCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const previewCanvas = document.getElementById('previewCanvas');
+    const pCtx = previewCanvas.getContext('2d');
+    pCtx.imageSmoothingEnabled = false;
+
+    const cardCanvas = document.getElementById('cardCanvas');
+    const cCtx = cardCanvas.getContext('2d');
+    cCtx.imageSmoothingEnabled = false;
+
+    // Logical Map Grid: 560 x 360 scaled responsively to fill 100vw x 100vh cleanly
+    const MAP_W = 560;
+    const MAP_H = 360;
+    let viewScale = 2;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    function resizeViewport() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      ctx.imageSmoothingEnabled = false;
+      viewScale = Math.min(canvas.width / MAP_W, canvas.height / MAP_H);
+      offsetX = Math.floor((canvas.width - MAP_W * viewScale) * 0.5);
+      offsetY = Math.floor((canvas.height - MAP_H * viewScale) * 0.5);
+    }
+    window.addEventListener('resize', resizeViewport);
+    resizeViewport();
+
+    // --- 1. AUDIO-REACTIVE WEB AUDIO + FALLBACK BEAT ENGINE ---
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let isMicActive = false;
+    let bassEnergy = 0;
+
+    async function toggleAudioReactive() {
+      const btn = document.getElementById('micBtn');
+      if (isMicActive) {
+        if (micStream) micStream.getTracks().forEach(t => t.stop());
+        isMicActive = false;
+        btn.innerText = '🎤 MIC SYNC: OFF';
+        btn.classList.remove('red-accent');
+        return;
+      }
+
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        source.connect(analyser);
+        isMicActive = true;
+        btn.innerText = '🎤 MIC SYNC: LIVE';
+        btn.classList.add('red-accent');
+      } catch (err) {
+        btn.innerText = '🎤 AUTO BEAT';
+      }
+    }
+
+    function updateBeatEnergy(tick) {
+      if (isMicActive && analyser) {
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(data);
+        // Sample sub-bass & kick bins (0..6)
+        let sum = 0;
+        for (let i = 0; i < 6; i++) sum += data[i];
+        bassEnergy = Math.min(1, (sum / (6 * 255)) * 1.65);
+      } else {
+        // Synthesized 124 BPM club kick pulse when mic is off
+        const beatPhase = (tick * 0.13) % (Math.PI * 2);
+        bassEnergy = Math.pow(Math.max(0, Math.sin(beatPhase)), 4);
+      }
+    }
+
+    // --- 2. AVATAR OPTIONS ---
+    const OPTIONS = {
+      group: ['BARKADA', 'BAND', 'VIP LOFT', 'TABLE 1', 'DANCERS', 'SOLO'],
+      skin: [
+        { name: 'Porcelain', hex: '#fde2cf', shade: '#e5b89b' },
+        { name: 'Warm Ivory', hex: '#f5cfa0', shade: '#d4a373' },
+        { name: 'Warm Tan', hex: '#d99b66', shade: '#b07241' },
+        { name: 'Morena', hex: '#b87648', shade: '#8c522b' },
+        { name: 'Deep Umber', hex: '#7a492a', shade: '#522e18' }
+      ],
+      hairStyle: ['Cap + Crop', 'Short Buzz', 'Bob Cut', 'Long Flow', 'Spiky Anime', 'Twin Buns'],
+      hairColor: [
+        { name: 'Jet Black', hex: '#141418' },
+        { name: 'Crimson Red', hex: '#dc2626' },
+        { name: 'Platinum', hex: '#f8fafc' },
+        { name: 'Chestnut', hex: '#6b3e26' },
+        { name: 'Cyber Cyan', hex: '#22d3ee' },
+        { name: 'Sakura Pink', hex: '#f472b6' }
+      ],
+      expression: ['Chill', 'Hyped', 'Smug', 'Sleepy', 'Chaotic'],
+      top: [
+        { name: 'Red Bomber', hex: '#dc2626', trim: '#7f1d1d' },
+        { name: 'Onyx Tee', hex: '#18181b', trim: '#ef4444' },
+        { name: 'Crisp White', hex: '#f8fafc', trim: '#94a3b8' },
+        { name: 'Mint Hoodie', hex: '#34d399', trim: '#059669' },
+        { name: 'Cyber Blue', hex: '#2563eb', trim: '#1e3a8a' },
+        { name: 'Sunset Crop', hex: '#fb923c', trim: '#c2410c' }
+      ],
+      bottom: [
+        { name: 'Black Slacks', hex: '#111115' },
+        { name: 'Baggy Denim', hex: '#1e3a8a' },
+        { name: 'Crimson Skirt', hex: '#991b1b' },
+        { name: 'Cargo Khaki', hex: '#78350f' },
+        { name: 'Charcoal Shorts', hex: '#3f3f46' }
+      ]
+    };
+
+    let draft = {
+      name: 'JULES',
+      group: 0,
+      skin: 2,
+      hairStyle: 0,
+      hairColor: 0,
+      expression: 1,
+      top: 0,
+      bottom: 0
+    };
+
+    let activeRow = 0;
+    let isCreatorOpen = false;
+    let isRosterOpen = false;
+    let sessionSecondsLeft = 120;
+    let idleSeconds = 0;
+    let timerInterval = null;
+    let lastSpawnedGuest = null;
+
+    // --- 3. TWO-STORY BLACK & RED HOUSE PARTY MAP GEOMETRY ---
+    // Upper Loft (2nd Story): y = 40..94, connected via Right Staircase (x = 406..442, y = 84..148)
+    // Main Club Floor (1st Story): x = 44..516, y = 148..336
+    const COLLIDERS = [
+      // Upper Loft Arcade & Booth Divider
+      { x: 96,  y: 66,  w: 66, h: 18 },
+      // Main Floor Back Wall separating Loft from Lower Club (with staircase gap on right)
+      { x: 44,  y: 94,  w: 360, h: 52 },
+      { x: 444, y: 94,  w: 72,  h: 52 },
+      // Left Booth Couches (Characters sit ON seats, only backs/tables block walking through)
+      { x: 64,  y: 174, w: 68, h: 12 },
+      { x: 64,  y: 230, w: 68, h: 12 },
+      { x: 64,  y: 286, w: 68, h: 12 },
+      // Right Booth Couches
+      { x: 428, y: 174, w: 68, h: 12 },
+      { x: 428, y: 230, w: 68, h: 12 },
+      // Bottom-Right Food Kiosk Counter
+      { x: 424, y: 294, w: 84, h: 32 },
+      // Flanking Subwoofers near DJ Stage
+      { x: 184, y: 138, w: 24, h: 24 },
+      { x: 352, y: 138, w: 24, h: 24 }
+    ];
+
+    // Interactive Zones:
+    // - COUCH_SEATS: Characters sit down and bob their heads to the beat!
+    // - DANCE_FLOOR: Center area under the disco ball where characters dance!
+    // - FOOD_KIOSK: Counter where characters grab snacks!
+    const COUCH_SEATS = [
+      { x: 82,  y: 196, dir: 1 },
+      { x: 112, y: 196, dir: 1 },
+      { x: 82,  y: 252, dir: 1 },
+      { x: 112, y: 252, dir: 1 },
+      { x: 446, y: 196, dir: -1 },
+      { x: 476, y: 196, dir: -1 },
+      { x: 446, y: 252, dir: -1 },
+      { x: 476, y: 252, dir: -1 },
+      { x: 112, y: 62,  dir: 1 },  // 2nd Story Loft Couch
+      { x: 142, y: 62,  dir: 1 }   // 2nd Story Loft Couch
+    ];
+
+    const WAYPOINTS = [
+      { x: 280, y: 228, action: 'dance' }, // Center Disco Ball Dancefloor
+      { x: 245, y: 215, action: 'dance' },
+      { x: 315, y: 215, action: 'dance' },
+      { x: 280, y: 258, action: 'dance' },
+      { x: 245, y: 175, action: 'dance' }, // Front of DJ Booth
+      { x: 315, y: 175, action: 'dance' },
+      { x: 412, y: 312, action: 'food'  }, // Food Kiosk Pickup
+      { x: 412, y: 296, action: 'food'  },
+      { x: 260, y: 74,  action: 'idle'  }, // 2nd Story Loft Arcade Zone
+      { x: 330, y: 74,  action: 'idle'  }, // 2nd Story Loft Balcony
+      { x: 424, y: 120, action: 'idle'  }, // Staircase Landing
+      { x: 175, y: 280, action: 'idle'  }  // Lower Lounge Corridor
+    ];
+
+    const CHAT_LINES = [
+      'DJ GOING CRAZY!', '0KCOMPUTAH!!', 'PASS THE RAMEN',
+      'DISCO LIGHTS <3', 'BASS HITTING', 'Y2K HOUSE PARTY',
+      'COME DANCE!!', 'SOLID TRACK', 'UPSTAIRS LOFT!'
+    ];
+
+    const SNACK_ICONS = ['🍜', '🍢', '🥤', '🍙'];
+
+    function isBlocked(nx, ny) {
+      // Upper 2nd-story loft bounds
+      const inUpperLoft = (nx >= 92 && nx <= 448 && ny >= 48 && ny <= 94);
+      // Staircase corridor connecting 2nd story and 1st floor
+      const inStairs = (nx >= 404 && nx <= 444 && ny >= 86 && ny <= 156);
+      // Lower main floor bounds
+      const inLowerFloor = (nx >= 48 && nx <= 512 && ny >= 148 && ny <= 332);
+
+      if (!inUpperLoft && !inStairs && !inLowerFloor) {
+        return true;
+      }
+
+      for (const c of COLLIDERS) {
+        if (nx + 6 > c.x && nx - 6 < c.x + c.w && ny + 2 > c.y && ny - 6 < c.y + c.h) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function isInDanceZone(x, y) {
+      return Math.hypot(x - 280, y - 224) < 76;
+    }
+
+    // --- 4. GUEST AGENT CLASS (DANCING, COUCH SITTING, HEAD BOBBING, FOOD KIOSK) ---
+    class GuestAvatar {
+      constructor(cfg, isNew = false) {
+        this.id = cfg.id || Math.random().toString(36).slice(2, 8);
+        this.name = (cfg.name || 'GUEST').toUpperCase().slice(0, 10);
+        this.group = cfg.group || 'BARKADA';
+        this.skin = cfg.skin ?? 2;
+        this.hairStyle = cfg.hairStyle ?? 0;
+        this.hairColor = cfg.hairColor ?? 0;
+        this.expression = cfg.expression ?? 1;
+        this.top = cfg.top ?? 0;
+        this.bottom = cfg.bottom ?? 0;
+
+        if (isNew) {
+          // Spawn at top-right loft elevator/entrance and walk down stairs into the party
+          this.x = 375;
+          this.y = 72;
+          this.targetX = 280 + (Math.random() - 0.5) * 40;
+          this.targetY = 224 + (Math.random() - 0.5) * 30;
+          this.chatText = 'JUST ARRIVED!';
+          this.chatTimer = 180;
+        } else {
+          this.x = (cfg.x && !isBlocked(cfg.x, cfg.y)) ? cfg.x : 280;
+          this.y = (cfg.y && !isBlocked(cfg.x, cfg.y)) ? cfg.y : 225;
+          this.targetX = this.x;
+          this.targetY = this.y;
+          this.chatText = '';
+          this.chatTimer = 0;
+        }
+
+        this.dir = 1;
+        this.state = 'walk'; // 'walk' | 'sit' | 'dance' | 'idle'
+        this.walkFrame = 0;
+        this.waitTimer = Math.floor(Math.random() * 80);
+        this.stuckTicks = 0;
+        this.snack = '';
+        this.snackTimer = 0;
+        this.routeQueue = [];
+      }
+
+      toJSON() {
+        return {
+          id: this.id,
+          name: this.name,
+          group: this.group,
+          skin: this.skin,
+          hairStyle: this.hairStyle,
+          hairColor: this.hairColor,
+          expression: this.expression,
+          top: this.top,
+          bottom: this.bottom,
+          x: Math.round(this.x),
+          y: Math.round(this.y)
+        };
+      }
+
+      setDestinationWithStairs(tx, ty, finalAction = 'idle') {
+        this.routeQueue = [];
+        const startUpper = this.y < 115;
+        const endUpper = ty < 115;
+
+        // Route smoothly via staircase when moving between 1st floor and 2nd story loft
+        if (startUpper && !endUpper) {
+          this.routeQueue.push({ x: 424, y: 78, action: 'walk' });
+          this.routeQueue.push({ x: 424, y: 158, action: 'walk' });
+        } else if (!startUpper && endUpper) {
+          this.routeQueue.push({ x: 424, y: 158, action: 'walk' });
+          this.routeQueue.push({ x: 424, y: 78, action: 'walk' });
+        }
+
+        this.routeQueue.push({ x: tx, y: ty, action: finalAction });
+        const next = this.routeQueue.shift();
+        this.targetX = next.x;
+        this.targetY = next.y;
+        this.pendingAction = next.action;
+        this.state = 'walk';
+        this.stuckTicks = 0;
+      }
+
+      pickNextActivity(allGuests) {
+        const roll = Math.random();
+
+        // 30% chance to sit and chill on an unoccupied couch seat
+        if (roll < 0.30) {
+          const freeSeats = COUCH_SEATS.filter(s =>
+            !allGuests.some(g => g.id !== this.id && Math.hypot(g.x - s.x, g.y - s.y) < 12)
+          );
+          if (freeSeats.length > 0) {
+            const seat = freeSeats[Math.floor(Math.random() * freeSeats.length)];
+            this.seatDir = seat.dir;
+            this.setDestinationWithStairs(seat.x, seat.y, 'sit');
+            return;
+          }
+        }
+
+        // 25% chance to cluster with a crewmate sharing the same Group Tag
+        const crewmates = allGuests.filter(g => g.id !== this.id && g.group === this.group);
+        if (crewmates.length > 0 && roll < 0.55) {
+          const buddy = crewmates[Math.floor(Math.random() * crewmates.length)];
+          const bx = buddy.x + (Math.random() - 0.5) * 26;
+          const by = buddy.y + (Math.random() - 0.5) * 22;
+          if (!isBlocked(bx, by)) {
+            this.setDestinationWithStairs(bx, by, isInDanceZone(bx, by) ? 'dance' : 'idle');
+            return;
+          }
+        }
+
+        // Otherwise pick a waypoint (Dancefloor, Food Kiosk, or 2nd-Story Loft)
+        const wp = WAYPOINTS[Math.floor(Math.random() * WAYPOINTS.length)];
+        const jitterX = wp.action === 'food' ? 0 : (Math.random() - 0.5) * 24;
+        const jitterY = wp.action === 'food' ? 0 : (Math.random() - 0.5) * 18;
+        const tx = !isBlocked(wp.x + jitterX, wp.y + jitterY) ? wp.x + jitterX : wp.x;
+        const ty = !isBlocked(wp.x + jitterX, wp.y + jitterY) ? wp.y + jitterY : wp.y;
+        this.setDestinationWithStairs(tx, ty, wp.action);
+      }
+
+      update(allGuests) {
+        if (this.chatTimer > 0) this.chatTimer--;
+        if (this.snackTimer > 0) {
+          this.snackTimer--;
+          if (this.snackTimer === 0) this.snack = '';
+        }
+
+        const dx = this.targetX - this.x;
+        const dy = this.targetY - this.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 2.5) {
+          this.state = 'walk';
+          const speed = 0.62;
+          const stepX = (dx / dist) * speed;
+          const stepY = (dy / dist) * speed;
+
+          if (Math.abs(stepX) > 0.05) this.dir = stepX >= 0 ? 1 : -1;
+
+          let moved = false;
+          if (!isBlocked(this.x + stepX, this.y)) {
+            this.x += stepX;
+            moved = true;
+          }
+          if (!isBlocked(this.x, this.y + stepY)) {
+            this.y += stepY;
+            moved = true;
+          }
+
+          if (moved) {
+            this.walkFrame += 0.2;
+          } else {
+            this.stuckTicks += 3;
+          }
+
+          if (this.stuckTicks > 20) {
+            this.pickNextActivity(allGuests);
+          }
+        } else if (this.routeQueue.length > 0) {
+          const next = this.routeQueue.shift();
+          this.targetX = next.x;
+          this.targetY = next.y;
+          this.pendingAction = next.action;
+        } else {
+          // Arrived at destination!
+          this.walkFrame = 0;
+          this.stuckTicks = 0;
+
+          if (this.pendingAction === 'food') {
+            this.snack = SNACK_ICONS[Math.floor(Math.random() * SNACK_ICONS.length)];
+            this.snackTimer = 420;
+            this.chatText = 'YUM!!';
+            this.chatTimer = 110;
+            this.pendingAction = 'idle';
+            this.state = 'idle';
+          } else if (this.pendingAction === 'sit') {
+            this.state = 'sit';
+            this.dir = this.seatDir || 1;
+          } else if (this.pendingAction === 'dance' || isInDanceZone(this.x, this.y)) {
+            this.state = 'dance';
+          } else {
+            this.state = 'idle';
+          }
+
+          this.waitTimer--;
+          if (this.waitTimer <= 0) {
+            this.pickNextActivity(allGuests);
+            this.waitTimer = 160 + Math.floor(Math.random() * 220);
+
+            if (Math.random() < 0.28 && this.chatTimer === 0) {
+              this.chatText = CHAT_LINES[Math.floor(Math.random() * CHAT_LINES.length)];
+              this.chatTimer = 150;
+            }
+          }
+        }
+      }
+    }
+
+    // --- 5. PIXEL AVATAR SPRITE RENDERER (WALK, SIT + HEAD-BOB, DANCE) ---
+    function drawPixelAvatar(targetCtx, av, px, py, scale = 1, tick = 0) {
+      const skin = OPTIONS.skin[av.skin] || OPTIONS.skin[2];
+      const hairCol = OPTIONS.hairColor[av.hairColor] || OPTIONS.hairColor[0];
+      const topCol = OPTIONS.top[av.top] || OPTIONS.top[0];
+      const botCol = OPTIONS.bottom[av.bottom] || OPTIONS.bottom[0];
+      const style = OPTIONS.hairStyle[av.hairStyle];
+      const expr = OPTIONS.expression[av.expression];
+
+      const isSitting = av.state === 'sit';
+      const isDancing = av.state === 'dance';
+
+      // Head-bobbing to the beat when sitting or dancing!
+      const headBob = isSitting
+        ? Math.round(bassEnergy * 2.2)
+        : isDancing
+          ? Math.round(Math.abs(Math.sin(tick * 0.22)) * 2 + bassEnergy * 1.5)
+          : (av.walkFrame > 0 ? Math.abs(Math.sin(av.walkFrame)) * 1.5 : 0);
+
+      const bodyBounce = isDancing ? Math.round(Math.abs(Math.sin(tick * 0.22)) * 2) : 0;
+      const legSwing = av.walkFrame > 0 ? Math.sin(av.walkFrame) * 2 : 0;
+      const sitDrop = isSitting ? 3 : 0;
+
+      targetCtx.save();
+      targetCtx.translate(Math.round(px), Math.round(py + sitDrop));
+      targetCtx.scale(scale * (av.dir || 1), scale);
+
+      // Shadow
+      targetCtx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      targetCtx.fillRect(-6, -2 - sitDrop, 12, 4);
+
+      if (isSitting) {
+        // Seated tucked legs
+        targetCtx.fillStyle = botCol.hex;
+        targetCtx.fillRect(-3, -6, 9, 4);
+        targetCtx.fillStyle = '#111115';
+        targetCtx.fillRect(4, -4, 3, 3);
+      } else {
+        // Standing / Dancing Legs & Shoes
+        targetCtx.fillStyle = '#111115';
+        targetCtx.fillRect(-4 + legSwing, -3, 3, 3);
+        targetCtx.fillRect(1 - legSwing, -3, 3, 3);
+
+        targetCtx.fillStyle = botCol.hex;
+        targetCtx.fillRect(-4, -7 - bodyBounce, 8, 4);
+      }
+
+      // Torso / Top
+      targetCtx.fillStyle = topCol.hex;
+      targetCtx.fillRect(-5, -13 - bodyBounce, 10, 6);
+      targetCtx.fillStyle = topCol.trim;
+      targetCtx.fillRect(-5, -9 - bodyBounce, 10, 1);
+
+      // Arms (Raised & waving when dancing!)
+      targetCtx.fillStyle = skin.hex;
+      if (isDancing) {
+        const wave = Math.sin(tick * 0.25) > 0 ? -4 : -1;
+        targetCtx.fillRect(-7, -14 - bodyBounce + wave, 2, 5);
+        targetCtx.fillRect(5, -14 - bodyBounce - wave, 2, 5);
+      } else {
+        targetCtx.fillRect(-6, -12 - bodyBounce - legSwing * 0.4, 2, 4);
+        targetCtx.fillRect(4, -12 - bodyBounce + legSwing * 0.4, 2, 4);
+      }
+
+      // Head (Bobs independently to bass when sitting!)
+      const hy = -23 - bodyBounce + (isSitting ? headBob : 0);
+      targetCtx.fillStyle = '#111115';
+      targetCtx.fillRect(-6, hy, 12, 10);
+      targetCtx.fillStyle = skin.hex;
+      targetCtx.fillRect(-5, hy + 1, 10, 8);
+      targetCtx.fillStyle = skin.shade;
+      targetCtx.fillRect(-5, hy + 7, 10, 2);
+
+      // Expression
+      targetCtx.fillStyle = '#111115';
+      if (expr === 'Chill') {
+        targetCtx.fillRect(0, hy + 4, 2, 2);
+        targetCtx.fillRect(3, hy + 4, 2, 2);
+      } else if (expr === 'Hyped') {
+        targetCtx.fillRect(0, hy + 3, 2, 3);
+        targetCtx.fillRect(3, hy + 3, 2, 3);
+        targetCtx.fillStyle = '#ef4444';
+        targetCtx.fillRect(1, hy + 7, 3, 2);
+      } else if (expr === 'Smug') {
+        targetCtx.fillRect(0, hy + 4, 2, 1);
+        targetCtx.fillRect(3, hy + 4, 2, 1);
+        targetCtx.fillRect(2, hy + 7, 3, 1);
+      } else if (expr === 'Sleepy') {
+        targetCtx.fillRect(0, hy + 5, 2, 1);
+        targetCtx.fillRect(3, hy + 5, 2, 1);
+      } else if (expr === 'Chaotic') {
+        targetCtx.fillRect(0, hy + 3, 2, 2);
+        targetCtx.fillRect(3, hy + 5, 2, 2);
+        targetCtx.fillRect(1, hy + 7, 3, 1);
+      }
+
+      // Hair
+      targetCtx.fillStyle = hairCol.hex;
+      if (style === 'Cap + Crop') {
+        targetCtx.fillRect(-5, hy + 2, 4, 4);
+        targetCtx.fillStyle = '#dc2626';
+        targetCtx.fillRect(-6, hy - 2, 12, 4);
+        targetCtx.fillStyle = '#f87171';
+        targetCtx.fillRect(2, hy, 6, 2);
+      } else if (style === 'Short Buzz') {
+        targetCtx.fillRect(-5, hy, 10, 3);
+        targetCtx.fillRect(-6, hy + 1, 2, 4);
+      } else if (style === 'Bob Cut') {
+        targetCtx.fillRect(-6, hy - 1, 12, 4);
+        targetCtx.fillRect(-6, hy + 2, 3, 7);
+        targetCtx.fillRect(4, hy + 2, 2, 5);
+      } else if (style === 'Long Flow') {
+        targetCtx.fillRect(-6, hy - 1, 12, 4);
+        targetCtx.fillRect(-7, hy + 2, 3, 11);
+      } else if (style === 'Spiky Anime') {
+        targetCtx.fillRect(-6, hy - 1, 12, 3);
+        targetCtx.fillRect(-5, hy - 3, 2, 2);
+        targetCtx.fillRect(-1, hy - 4, 3, 3);
+        targetCtx.fillRect(3, hy - 3, 2, 2);
+      } else if (style === 'Twin Buns') {
+        targetCtx.fillRect(-5, hy, 10, 3);
+        targetCtx.fillRect(-7, hy - 3, 3, 3);
+        targetCtx.fillRect(4, hy - 3, 3, 3);
+      }
+
+      targetCtx.restore();
+    }
+
+    // --- 6. TWO-STORY BLACK & RED HOUSE PARTY MAP RENDERER ---
+    function drawHousePartyMap(tick) {
+      // Deep Obsidian Void
+      ctx.fillStyle = '#09090c';
+      ctx.fillRect(0, 0, MAP_W, MAP_H);
+
+      // --- A. SECOND-STORY LOFT (TOP LEVEL) ---
+      ctx.fillStyle = '#18181f';
+      ctx.fillRect(88, 22, 364, 74);
+      // Crimson & Charcoal Loft Floor Tiles
+      for (let y = 48; y < 94; y += 12) {
+        for (let x = 92; x < 448; x += 12) {
+          const isAlt = ((x / 12 + y / 12) | 0) % 2 === 0;
+          ctx.fillStyle = isAlt ? '#1f1d26' : '#2b181e';
+          ctx.fillRect(x, y, 12, 12);
+        }
+      }
+      // Loft Back Wall & Neon "0K LOUNGE" Sign
+      ctx.fillStyle = '#121117';
+      ctx.fillRect(92, 26, 356, 22);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(92, 46, 356, 2);
+
+      // Neon Sign Box
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(235, 28, 72, 14);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(235, 28, 72, 14);
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = 'bold 7px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('0K LOUNGE', 271, 38);
+
+      // Retro Arcade Machines in Loft
+      [182, 204].forEach((ax, idx) => {
+        ctx.fillStyle = idx === 0 ? '#dc2626' : '#18181b';
+        ctx.fillRect(ax, 32, 18, 22);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(ax + 3, 36, 12, 8);
+      });
+
+      // Loft Black & Red Couch (Top-Left)
+      ctx.fillStyle = '#111115';
+      ctx.fillRect(102, 52, 54, 16);
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(104, 54, 50, 5);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(104, 60, 23, 6);
+      ctx.fillRect(130, 60, 23, 6);
+
+      // --- B. MAIN 1ST FLOOR WALL & STAIRCASE ---
+      // Mid-level dividing wall between 2nd story and 1st floor
+      ctx.fillStyle = '#14131a';
+      ctx.fillRect(42, 94, 476, 54);
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(44, 142, 360, 4);
+      ctx.fillRect(444, 142, 72, 4);
+
+      // Elevator / VIP Door on Left Wall
+      ctx.fillStyle = '#27272a';
+      ctx.fillRect(132, 108, 36, 36);
+      ctx.fillStyle = '#111115';
+      ctx.fillRect(136, 112, 13, 32);
+      ctx.fillRect(151, 112, 13, 32);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(132, 98, 36, 8);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 5px "Courier New", monospace';
+      ctx.fillText('VIP LIFT', 150, 104);
+
+      // Right-Side Staircase connecting Loft & Main Floor
+      ctx.fillStyle = '#1f1d26';
+      ctx.fillRect(404, 86, 40, 68);
+      for (let sy = 88; sy < 152; sy += 6) {
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(406, sy, 36, 2);
+        ctx.fillStyle = '#27272a';
+        ctx.fillRect(406, sy + 2, 36, 4);
+      }
+
+      // --- C. MAIN FLOOR CHECKERED BLACK & CRIMSON TILE GRID ---
+      for (let y = 148; y < 336; y += 16) {
+        for (let x = 44; x < 516; x += 16) {
+          const isAlt = ((x / 16 + y / 16) | 0) % 2 === 0;
+          ctx.fillStyle = isAlt ? '#16161d' : '#241419';
+          ctx.fillRect(x, y, 16, 16);
+        }
+      }
+
+      // Center Red Carpeted Dance Floor Rug
+      ctx.fillStyle = '#450a0a';
+      ctx.fillRect(206, 174, 148, 100);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(206, 174, 148, 100);
+      ctx.strokeStyle = '#fca5a5';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(212, 180, 136, 88);
+
+      // --- D. ELEVATED DJ BOOTH & AUDIO-REACTIVE SUBWOOFERS ---
+      // Curved Black & Red DJ Stage
+      ctx.fillStyle = '#0f0f14';
+      ctx.fillRect(212, 108, 136, 46);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(212, 150, 136, 4);
+
+      // Starry LED Stage Backdrop
+      ctx.fillStyle = '#07070a';
+      ctx.fillRect(218, 112, 124, 24);
+      for (let i = 0; i < 14; i++) {
+        const sx = 224 + ((i * 19) % 112);
+        const sy = 115 + ((i * 11) % 18);
+        ctx.fillStyle = (i + (tick >> 3)) % 2 === 0 ? '#ef4444' : '#ffffff';
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+
+      // DJ Turntables, Mixer & Resident Pixel DJ
+      drawPixelAvatar(ctx, {
+        skin: 2, hairStyle: 0, hairColor: 0, expression: 1, top: 0, bottom: 0, dir: 1, state: 'dance'
+      }, 280, 142, 0.95, tick);
+
+      ctx.fillStyle = '#27272a';
+      ctx.fillRect(246, 134, 68, 14);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(252, 136, 12, 8); // Left deck
+      ctx.fillRect(296, 136, 12, 8); // Right deck
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(274, 136, 12, 6); // Mixer LED
+
+      // Audio-Reactive Throbbing Speakers (Flanking DJ Stage)
+      const pulse = Math.round(bassEnergy * 4);
+      [184, 352].forEach(sx => {
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(sx - pulse / 2, 134 - pulse / 2, 24 + pulse, 28 + pulse);
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx - pulse / 2, 134 - pulse / 2, 24 + pulse, 28 + pulse);
+
+        // Throbbing Speaker Cones
+        ctx.fillStyle = '#27272a';
+        ctx.beginPath();
+        ctx.arc(sx + 12, 142, 5 + bassEnergy * 2.5, 0, Math.PI * 2);
+        ctx.arc(sx + 12, 154, 6 + bassEnergy * 3.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(sx + 12, 142, 2 + bassEnergy * 1.5, 0, Math.PI * 2);
+        ctx.arc(sx + 12, 154, 2.5 + bassEnergy * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // --- E. COUCH LOUNGES (LEFT & RIGHT) ---
+      // Left Side Black & Red Couches
+      [174, 230, 286].forEach(cy => {
+        ctx.fillStyle = '#0f0f13';
+        ctx.fillRect(64, cy, 68, 26);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(66, cy + 2, 64, 8);   // Red backrest
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(68, cy + 11, 28, 12); // Left cushion
+        ctx.fillRect(98, cy + 11, 28, 12); // Right cushion
+      });
+
+      // Right Side Black & Red Couches
+      [174, 230].forEach(cy => {
+        ctx.fillStyle = '#0f0f13';
+        ctx.fillRect(428, cy, 68, 26);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(430, cy + 2, 64, 8);
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(432, cy + 11, 28, 12);
+        ctx.fillRect(462, cy + 11, 28, 12);
+      });
+
+      // --- F. FOOD & RAMEN KIOSK (BOTTOM RIGHT) ---
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(424, 294, 84, 34);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(424, 292, 84, 6); // Red counter top
+      // Striped Kiosk Awning
+      for (let ax = 424; ax < 508; ax += 12) {
+        ctx.fillStyle = ((ax / 12) | 0) % 2 === 0 ? '#dc2626' : '#f8fafc';
+        ctx.fillRect(ax, 278, 12, 10);
+      }
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(434, 270, 64, 8);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 6px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('FOOD KIOSK', 466, 276);
+
+      // Ramen bowls & drink dispenser on kiosk counter
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(434, 298, 10, 6);
+      ctx.fillRect(450, 298, 10, 6);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(486, 294, 14, 14);
+    }
+
+    // --- 7. DYNAMIC DISCO BALL LIGHTS & SWAYING JAPANESE CHOCHIN LANTERNS ---
+    function drawDynamicLightsAndLanterns(tick) {
+      ctx.save();
+
+      // 1. Dynamic Sweeping Disco Ball Spotlights on Dancefloor
+      const angle = tick * 0.025;
+      const beamAlpha = 0.14 + bassEnergy * 0.18;
+      for (let i = 0; i < 6; i++) {
+        const theta = angle + (i * Math.PI * 2) / 6;
+        const bx = 280 + Math.cos(theta) * 62;
+        const by = 224 + Math.sin(theta) * 38;
+
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(239, 68, 68, ${beamAlpha})`
+          : `rgba(255, 255, 255, ${beamAlpha * 0.85})`;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, 14 + bassEnergy * 5, 9 + bassEnergy * 3, theta, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Hanging Disco Ball at Center Ceiling
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(280, 148);
+      ctx.lineTo(280, 166);
+      ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(280, 172, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sparkling mirrored tiles on disco ball
+      for (let s = 0; s < 8; s++) {
+        const sx = 274 + ((s * 5 + (tick >> 2)) % 12);
+        const sy = 167 + ((s * 3) % 10);
+        ctx.fillStyle = s % 2 === 0 ? '#ffffff' : '#ef4444';
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+
+      // 3. Swaying Red Japanese Chochin Lanterns along Perimeter
+      const lanternCoords = [
+        [68, 114], [104, 114], [462, 114], [496, 114],
+        [52, 164], [52, 224], [508, 164], [508, 224]
+      ];
+
+      lanternCoords.forEach(([lx, ly], idx) => {
+        const sway = Math.sin(tick * 0.04 + idx) * 1.5;
+        const glowRadius = 18 + Math.sin(tick * 0.08 + idx) * 3 + bassEnergy * 6;
+
+        // Warm red ambient lantern glow
+        const grad = ctx.createRadialGradient(lx + sway, ly + 8, 2, lx + sway, ly + 8, glowRadius);
+        grad.addColorStop(0, 'rgba(239, 68, 68, 0.42)');
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(lx + sway, ly + 8, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lantern Body & Black Caps
+        ctx.fillStyle = '#111115';
+        ctx.fillRect(lx - 3 + sway, ly, 6, 2);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(lx - 5 + sway, ly + 2, 10, 12);
+        ctx.fillStyle = '#fca5a5';
+        ctx.fillRect(lx - 2 + sway, ly + 4, 4, 8);
+        ctx.fillStyle = '#111115';
+        ctx.fillRect(lx - 3 + sway, ly + 14, 6, 2);
+      });
+
+      ctx.restore();
+    }
+
+    // --- 8. PERSISTENT GUEST CROWD & REMOVE CONTROLS ---
+    let guests = [];
+
+    function loadOrSeedGuests() {
+      const saved = localStorage.getItem('0kcomputah_houseparty_v1');
+      if (saved) {
+        try {
+          guests = JSON.parse(saved).map(g => new GuestAvatar(g, false));
+        } catch (e) {
+          guests = [];
+        }
+      }
+
+      if (guests.length === 0) {
+        const starters = [
+          { name: '0K_HOST', group: 'VIP LOFT', skin: 2, hairStyle: 0, hairColor: 1, expression: 2, top: 0, bottom: 0, x: 280, y: 220 },
+          { name: 'MIA', group: 'BARKADA', skin: 1, hairStyle: 2, hairColor: 5, expression: 1, top: 2, bottom: 2, x: 82, y: 196 },
+          { name: 'RENZ', group: 'BARKADA', skin: 3, hairStyle: 4, hairColor: 0, expression: 0, top: 1, bottom: 1, x: 112, y: 196 },
+          { name: 'KAI', group: 'DANCERS', skin: 2, hairStyle: 3, hairColor: 2, expression: 1, top: 0, bottom: 0, x: 252, y: 232 },
+          { name: 'SOL', group: 'VIP LOFT', skin: 4, hairStyle: 5, hairColor: 4, expression: 0, top: 3, bottom: 4, x: 330, y: 74 }
+        ];
+        guests = starters.map(s => new GuestAvatar(s, false));
+        saveGuests();
+      }
+      refreshRosterUI();
+    }
+
+    function saveGuests() {
+      const trimmed = guests.slice(-90);
+      localStorage.setItem('0kcomputah_houseparty_v1', JSON.stringify(trimmed.map(g => g.toJSON())));
+      refreshRosterUI();
+    }
+
+    function removeGuestById(id) {
+      guests = guests.filter(g => g.id !== id);
+      if (lastSpawnedGuest && lastSpawnedGuest.id === id) {
+        lastSpawnedGuest = null;
+      }
+      saveGuests();
+    }
+
+    function refreshRosterUI() {
+      document.getElementById('guestCountBadge').innerText = guests.length;
+      const list = document.getElementById('rosterList');
+      list.innerHTML = '';
+
+      [...guests].reverse().forEach(g => {
+        const row = document.createElement('div');
+        row.className = 'roster-item';
+        row.innerHTML = `
+          <span>${g.name} <small style="color:#dc2626;">[${g.group}]</small></span>
+          <button class="del-btn" title="Remove Guest" onclick="removeGuestById('${g.id}')">DEL</button>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function toggleRoster() {
+      isRosterOpen = !isRosterOpen;
+      document.getElementById('rosterModal').style.display = isRosterOpen ? 'flex' : 'none';
+    }
+
+    // --- 9. MAIN RENDER LOOP ---
+    let frameTick = 0;
+
+    function mainLoop() {
+      frameTick++;
+      updateBeatEnergy(frameTick);
+
+      // Clear full screen
+      ctx.fillStyle = '#08080a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Transform into centered responsive map space
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(viewScale, viewScale);
+
+      drawHousePartyMap(frameTick);
+
+      // Update & Y-sort all avatars
+      guests.forEach(g => g.update(guests));
+      const sorted = [...guests].sort((a, b) => a.y - b.y);
+
+      for (const g of sorted) {
+        drawPixelAvatar(ctx, g, g.x, g.y, 1, frameTick);
+      }
+
+      drawDynamicLightsAndLanterns(frameTick);
+      ctx.restore();
+
+      // Crisp native-resolution nameplates, snacks & speech bubbles
+      drawSharpLabels();
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    function drawSharpLabels() {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (const g of guests) {
+        const sx = Math.round(offsetX + g.x * viewScale);
+        const sy = Math.round(offsetY + g.y * viewScale);
+        const tagY = sy - Math.round(28 * viewScale);
+        const isMe = lastSpawnedGuest && lastSpawnedGuest.id === g.id;
+
+        ctx.font = 'bold 12px "Courier New", monospace';
+        const label = g.snack ? `${g.name} ${g.snack}` : g.name;
+        const w = ctx.measureText(label).width + 10;
+
+        ctx.fillStyle = isMe ? '#dc2626' : '#111111';
+        ctx.fillRect(Math.round(sx - w / 2), tagY - 8, w, 15);
+        ctx.strokeStyle = '#eef0ec';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(Math.round(sx - w / 2), tagY - 8, w, 15);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(label, sx, tagY);
+
+        if (g.chatTimer > 0 && g.chatText) {
+          const bw = ctx.measureText(g.chatText).width + 12;
+          const by = tagY - 21;
+          ctx.fillStyle = '#eef0ec';
+          ctx.fillRect(Math.round(sx - bw / 2), by - 8, bw, 16);
+          ctx.strokeStyle = '#111111';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(Math.round(sx - bw / 2), by - 8, bw, 16);
+          ctx.fillStyle = '#111111';
+          ctx.fillText(g.chatText, sx, by);
+        }
+      }
+
+      // Top-left & Top-right crisp 1-bit badges
+      ctx.fillStyle = '#eef0ec';
+      ctx.font = 'bold 15px "Courier New", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('HOUSE_PARTY.EXE // 0KCOMPUTAH', 18, 24);
+      ctx.restore();
+    }
+
+    // --- 10. 2-MINUTE AVATAR CREATOR & SEGMENTED BLOCK TIMER ---
+    function renderBlockTimer() {
+      const meter = document.getElementById('timerMeter');
+      const totalSegs = 12;
+      const filledSegs = Math.max(0, Math.ceil((sessionSecondsLeft / 120) * totalSegs));
+      meter.innerHTML = '';
+      for (let i = 0; i < totalSegs; i++) {
+        const seg = document.createElement('div');
+        seg.className = i < filledSegs ? 'block-seg' : 'block-seg empty';
+        meter.appendChild(seg);
+      }
+      const m = String(Math.floor(sessionSecondsLeft / 60)).padStart(2, '0');
+      const s = String(sessionSecondsLeft % 60).padStart(2, '0');
+      document.getElementById('timerLabel').innerText = `${m}:${s}`;
+    }
+
+    function openCreator() {
+      if (isCreatorOpen) return;
+      isCreatorOpen = true;
+      sessionSecondsLeft = 120;
+      idleSeconds = 0;
+      activeRow = 0;
+      updateRowHighlight();
+      syncPreview();
+      renderBlockTimer();
+
+      document.getElementById('creatorModal').style.display = 'flex';
+      document.getElementById('hudDock').style.display = 'none';
+
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        sessionSecondsLeft--;
+        idleSeconds++;
+        renderBlockTimer();
+
+        if (idleSeconds >= 30) {
+          closeCreator();
+        } else if (sessionSecondsLeft <= 0) {
+          spawnPlayerAvatar();
+        }
+      }, 1000);
+    }
+
+    function closeCreator() {
+      isCreatorOpen = false;
+      clearInterval(timerInterval);
+      document.getElementById('creatorModal').style.display = 'none';
+      document.getElementById('hudDock').style.display = 'flex';
+    }
+
+    function cycleOption(key, dir) {
+      idleSeconds = 0;
+      const len = OPTIONS[key].length;
+      draft[key] = (draft[key] + dir + len) % len;
+      syncPreview();
+    }
+
+    function randomizeAvatar() {
+      idleSeconds = 0;
+      const names = ['PIXEL', 'NOVA', 'BYTE', 'KIKO', 'CHLOE', 'ZERO', 'LUNA', 'DEX', 'MISO', 'JAZ'];
+      document.getElementById('inputName').value = names[Math.floor(Math.random() * names.length)];
+      draft.group = Math.floor(Math.random() * OPTIONS.group.length);
+      draft.skin = Math.floor(Math.random() * OPTIONS.skin.length);
+      draft.hairStyle = Math.floor(Math.random() * OPTIONS.hairStyle.length);
+      draft.hairColor = Math.floor(Math.random() * OPTIONS.hairColor.length);
+      draft.expression = Math.floor(Math.random() * OPTIONS.expression.length);
+      draft.top = Math.floor(Math.random() * OPTIONS.top.length);
+      draft.bottom = Math.floor(Math.random() * OPTIONS.bottom.length);
+      syncPreview();
+    }
+
+    function syncPreview() {
+      idleSeconds = 0;
+      draft.name = (document.getElementById('inputName').value || 'GUEST').toUpperCase();
+
+      document.getElementById('valGroup').innerText = OPTIONS.group[draft.group];
+      document.getElementById('valSkin').innerText = OPTIONS.skin[draft.skin].name;
+      document.getElementById('valHairStyle').innerText = OPTIONS.hairStyle[draft.hairStyle];
+      document.getElementById('valHairColor').innerText = OPTIONS.hairColor[draft.hairColor].name;
+      document.getElementById('valExpression').innerText = OPTIONS.expression[draft.expression];
+      document.getElementById('valTop').innerText = OPTIONS.top[draft.top].name;
+      document.getElementById('valBottom').innerText = OPTIONS.bottom[draft.bottom].name;
+      document.getElementById('previewCrew').innerText = `[${OPTIONS.group[draft.group]}]`;
+
+      pCtx.clearRect(0, 0, 32, 32);
+      drawPixelAvatar(pCtx, { ...draft, dir: 1, state: 'dance' }, 16, 29, 1, 10);
+    }
+
+    function spawnPlayerAvatar() {
+      const newGuest = new GuestAvatar({
+        name: document.getElementById('inputName').value || 'GUEST',
+        group: OPTIONS.group[draft.group],
+        skin: draft.skin,
+        hairStyle: draft.hairStyle,
+        hairColor: draft.hairColor,
+        expression: draft.expression,
+        top: draft.top,
+        bottom: draft.bottom
+      }, true);
+
+      guests.push(newGuest);
+      lastSpawnedGuest = newGuest;
+      saveGuests();
+      closeCreator();
+    }
+
+    // --- 11. 1-BIT MONOCHROME GUEST PASS SNAPSHOT ---
+    function openSnapCard() {
+      const target = lastSpawnedGuest || guests[guests.length - 1];
+      if (!target) return;
+
+      cCtx.fillStyle = '#eef0ec';
+      cCtx.fillRect(0, 0, 360, 450);
+      cCtx.strokeStyle = '#111111';
+      cCtx.lineWidth = 4;
+      cCtx.strokeRect(2, 2, 356, 446);
+
+      cCtx.fillStyle = '#111111';
+      cCtx.fillRect(14, 14, 332, 24);
+      cCtx.fillStyle = '#eef0ec';
+      cCtx.font = 'bold 13px "Courier New", monospace';
+      cCtx.textAlign = 'left';
+      cCtx.fillText('CAPTURED... // @0KCOMPUTAH', 22, 30);
+
+      // Party Map Snapshot
+      cCtx.drawImage(canvas, 14, 46, 332, 230);
+      cCtx.strokeRect(14, 46, 332, 230);
+
+      // Enlarged Pixel Avatar
+      cCtx.fillStyle = '#ffffff';
+      cCtx.fillRect(14, 288, 116, 116);
+      cCtx.strokeRect(14, 288, 116, 116);
+      drawPixelAvatar(cCtx, { ...target, dir: 1, state: 'idle' }, 72, 392, 3.8, 0);
+
+      // Stats
+      cCtx.fillStyle = '#111111';
+      cCtx.font = 'bold 18px "Courier New", monospace';
+      cCtx.fillText(target.name, 144, 310);
+
+      cCtx.fillStyle = '#dc2626';
+      cCtx.font = 'bold 13px "Courier New", monospace';
+      cCtx.fillText(`CREW: [${target.group}]`, 144, 332);
+
+      cCtx.fillStyle = '#111111';
+      cCtx.font = 'bold 12px "Courier New", monospace';
+      cCtx.fillText(`MOOD: ${OPTIONS.expression[target.expression]}`, 144, 354);
+      cCtx.fillText(`TOP:  ${OPTIONS.top[target.top].name}`, 144, 372);
+      cCtx.fillText(`BOT:  ${OPTIONS.bottom[target.bottom].name}`, 144, 390);
+
+      cCtx.font = 'bold 11px "Courier New", monospace';
+      cCtx.fillText('HOUSE_PARTY.EXE • 0KCOMPUTAH', 14, 430);
+
+      document.getElementById('snapModal').style.display = 'flex';
+    }
+
+    function closeSnapCard() {
+      document.getElementById('snapModal').style.display = 'none';
+    }
+
+    function downloadCard() {
+      const link = document.createElement('a');
+      link.download = `0kcomputah-party-${Date.now()}.png`;
+      link.href = cardCanvas.toDataURL('image/png');
+      link.click();
+    }
+
+    // --- 12. ARCADE STICK / KEYBOARD NAVIGATION ---
+    const ROW_KEYS = [null, 'group', 'skin', 'hairStyle', 'hairColor', 'expression', 'top', 'bottom'];
+
+    function updateRowHighlight() {
+      document.querySelectorAll('.attr-row').forEach((el, idx) => {
+        el.classList.toggle('selected', idx === activeRow);
+      });
+      if (activeRow === 0) {
+        document.getElementById('inputName').focus();
+      } else {
+        document.getElementById('inputName').blur();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!isCreatorOpen) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openCreator();
+        } else if (e.key.toLowerCase() === 'p') {
+          openSnapCard();
+        } else if (e.key.toLowerCase() === 'g') {
+          toggleRoster();
+        }
+        return;
+      }
+
+      idleSeconds = 0;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeRow = (activeRow + 1) % ROW_KEYS.length;
+        updateRowHighlight();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeRow = (activeRow - 1 + ROW_KEYS.length) % ROW_KEYS.length;
+        updateRowHighlight();
+      } else if (e.key === 'ArrowLeft' && ROW_KEYS[activeRow]) {
+        e.preventDefault();
+        cycleOption(ROW_KEYS[activeRow], -1);
+      } else if (e.key === 'ArrowRight' && ROW_KEYS[activeRow]) {
+        e.preventDefault();
+        cycleOption(ROW_KEYS[activeRow], 1);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        spawnPlayerAvatar();
+      } else if (e.key === 'Escape') {
+        closeCreator();
+      } else if (e.key.toLowerCase() === 'r' && activeRow !== 0) {
+        randomizeAvatar();
+      }
+    });
+
+    window.onload = () => {
+      loadOrSeedGuests();
+      syncPreview();
+      mainLoop();
+    };
+  </script>
+</body>
+</html>
