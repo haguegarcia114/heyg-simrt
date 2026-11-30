@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PASSES.EXE — 0kcomputah</title>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b0b0b;--paper:#dfe9d8;--acc:#e11d2a}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{background:#070707;background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1.2px);background-size:10px 10px;
+  color:var(--ink);font:20px/1.2 "VT323",monospace;min-height:100vh;padding:22px 16px 60px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+.win{position:relative;background:var(--paper);border:3px solid var(--ink);margin-left:12px;
+  box-shadow:-6px 6px 0 0 var(--paper),-6px 6px 0 3px var(--ink),-12px 12px 0 0 var(--paper),-12px 12px 0 3px var(--ink)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:3px solid var(--ink);padding:4px 8px;font:700 14px "Silkscreen",monospace;text-transform:uppercase}
+.body{padding:12px}
+h1{font:700 clamp(26px,6vw,44px)/1 "Silkscreen",monospace}
+.sub{color:var(--acc);font-size:22px}
+.btn{display:inline-block;border:3px solid var(--ink);background:var(--paper);box-shadow:3px 3px 0 var(--ink);font:700 14px "Silkscreen",monospace;
+  padding:12px 14px;min-height:44px;cursor:pointer;text-transform:uppercase;color:var(--ink);text-decoration:none;text-align:center}
+.btn:hover,.btn:focus-visible{background:var(--ink);color:var(--paper);outline:none}
+.btn.hot{background:var(--acc);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.tile{display:block;border:3px solid var(--ink);background:#fff;color:var(--ink);text-decoration:none}
+.tile img{width:100%;aspect-ratio:1080/1350;object-fit:cover;display:block;image-rendering:pixelated;background:#111}
+.tile span{display:block;padding:4px 6px;border-top:3px solid var(--ink);font-size:19px}
+.tile b{color:var(--acc);font-weight:400}
+input[type=search]{width:100%;font:22px "VT323",monospace;border:3px solid var(--ink);padding:8px;background:#fff}
+.single{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.single img,.single canvas{width:100%;border:3px solid var(--ink);display:block;image-rendering:pixelated;background:#111}
+.actions{display:flex;flex-direction:column;gap:10px}
+.steps{font-size:19px;padding-left:20px}
+.hidden{display:none}
+@media(max-width:700px){.single{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="win"><div class="bar"><span>PASSES.EXE</span><span id="count"></span></div>
+    <div class="body"><h1 id="title">HOUSE PARTY</h1><div class="sub" id="subtitle">@0kComputah</div></div></div>
+  <div id="view"></div>
+</div>
+
+<script type="module">
+/* ====== PASTE YOUR SUPABASE PROJECT VALUES HERE ====== */
+const SUPABASE_URL = 'https://efhefewzhsyyaepscnaz.supabase.co/rest/v1/';
+const SUPABASE_KEY = 'sb_publishable_d3AtuJrulbBKaq_n8Pam6Q_rFOkn9he';
+/* ===================================================== */
+const BUCKET = 'passes';
+const HOLE = {x:96, y:214, w:888, h:790};     // must match house_party_v3.html
+
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:false}});
+const qs = new URLSearchParams(location.search), ev = qs.get('e'), gid = qs.get('g');
+const view = document.getElementById('view');
+const pub = p => sb.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const win = (title, html) => `<div class="win"><div class="bar"><span>${title}</span><span>X</span></div><div class="body">${html}</div></div>`;
+
+async function blobOf(url){ const r = await fetch(url, {cache:'no-store'}); if (!r.ok) throw new Error('fetch failed'); return r.blob(); }
+async function saveBlob(blob, name){
+  const file = new File([blob], name, {type: blob.type || 'image/png'});
+  if (navigator.canShare && navigator.canShare({files:[file]})){ try { await navigator.share({files:[file], title:name}); return; } catch(e){ if (e.name==='AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+function loadImg(src, cors){ return new Promise((res, rej) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+
+if (!ev){
+  view.innerHTML = win('HELP.EXE', '<p>Scan the QR on the booth screen to open your pass, or open the event link you were sent.</p>');
+} else if (gid){ single(); } else { grid(); }
+
+async function grid(){
+  const { data, error } = await sb.from('guests').select('id,name,crew,venue,joined_at,card_path').eq('event_id', ev).order('joined_at', {ascending:false});
+  if (error){ view.innerHTML = win('ERROR.EXE', `<p>Couldn't load passes: ${esc(error.message)}</p>`); return; }
+  document.getElementById('title').textContent = data[0]?.venue || 'HOUSE PARTY';
+  document.getElementById('subtitle').textContent = `${ev} · @0kComputah`;
+  document.getElementById('count').textContent = `${data.length} GUESTS`;
+  const draw = q => {
+    const list = data.filter(g => !q || g.name.toLowerCase().includes(q) || (g.crew||'').toLowerCase().includes(q));
+    document.getElementById('tiles').innerHTML = list.length ? list.map(g => `<a class="tile" href="?e=${encodeURIComponent(ev)}&g=${encodeURIComponent(g.id)}">
+        <img loading="lazy" src="${esc(pub(g.card_path))}" alt="Pass for ${esc(g.name)}"><span>${esc(g.name)} <b>[${esc(g.crew)}]</b></span></a>`).join('')
+      : '<p>No passes yet — they appear here as guests join.</p>';
+  };
+  view.innerHTML = win('GUESTS.EXE', '<input type="search" id="q" placeholder="Find your name or crew…" aria-label="Search guests"><div class="grid" id="tiles" style="margin-top:14px"></div>');
+  document.getElementById('q').oninput = e => draw(e.target.value.trim().toLowerCase());
+  draw('');
+}
+
+async function single(){
+  const { data:g, error } = await sb.from('guests').select('*').eq('id', gid).maybeSingle();
+  if (error || !g){
+    view.innerHTML = win('UPLOADING.EXE', `<p>Your pass is still on its way from the booth. Give it a minute.</p><p style="margin-top:12px"><button class="btn hot" onclick="location.reload()">REFRESH</button></p>`);
+    return;
+  }
+  document.getElementById('title').textContent = g.name;
+  document.getElementById('subtitle').textContent = `${g.venue || ''} · [${g.crew || ''}]`;
+  document.getElementById('count').textContent = new Date(g.joined_at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  const card = pub(g.card_path), story = pub(g.story_path), base = g.name.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  view.innerHTML = `<div class="single">
+    ${win('GUEST_PASS.EXE', `<img id="pass" src="${esc(card)}" alt="Guest pass for ${esc(g.name)}">`)}
+    <div class="actions">
+      ${win('STORY_MAKER.EXE', `<canvas id="story" width="1080" height="1920"></canvas>
+        <div class="actions" style="margin-top:12px">
+          <label class="btn hot">ADD YOUR PHOTO<input type="file" id="photo" accept="image/*" class="hidden"></label>
+          <button class="btn hidden" id="saveStory">SAVE / SHARE STORY</button>
+          <button class="btn" id="saveCard">SAVE GUEST PASS</button>
+          <button class="btn" id="saveOverlay">SAVE OVERLAY ONLY</button>
+          <a class="btn" href="?e=${encodeURIComponent(ev)}">SEE EVERYONE</a>
+        </div>`)}
+      ${win('HOW_TO.EXE', `<ol class="steps"><li>Tap <b>ADD YOUR PHOTO</b> and pick a selfie or group shot.</li><li>Tap <b>SAVE / SHARE STORY</b> and post it to your IG story.</li><li>Tag the venue and @0kComputah!</li></ol>`)}
+    </div></div>`;
+  const cv = document.getElementById('story'), c = cv.getContext('2d');
+  let overlay = null;
+  try { overlay = await loadImg(story, true); c.drawImage(overlay, 0, 0); } catch(e){}
+  document.getElementById('photo').onchange = async e => {
+    const f = e.target.files[0]; if (!f || !overlay) return;
+    const ph = await loadImg(URL.createObjectURL(f));
+    const s = Math.max(HOLE.w/ph.naturalWidth, HOLE.h/ph.naturalHeight), w = ph.naturalWidth*s, h = ph.naturalHeight*s;
+    c.clearRect(0,0,1080,1920); c.save(); c.beginPath(); c.rect(HOLE.x,HOLE.y,HOLE.w,HOLE.h); c.clip();
+    c.drawImage(ph, HOLE.x+(HOLE.w-w)/2, HOLE.y+(HOLE.h-h)/2, w, h); c.restore(); c.drawImage(overlay, 0, 0);
+    document.getElementById('saveStory').classList.remove('hidden');
+  };
+  document.getElementById('saveStory').onclick = () => cv.toBlob(b => saveBlob(b, `${base}-story.png`), 'image/png');
+  document.getElementById('saveCard').onclick = async () => saveBlob(await blobOf(card), `${base}-pass.png`);
+  document.getElementById('saveOverlay').onclick = async () => saveBlob(await blobOf(story), `${base}-overlay.png`);
+}
+</script>
+</body>
+</html>
