@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LIVE — 0kcomputah</title>
+<script>
+  // live.html?e=EVENT_ID  →  booth.html?live=EVENT_ID
+  const e = new URLSearchParams(location.search).get('e');
+  if (e) location.replace('booth.html?live=' + encodeURIComponent(e));
+</script></head>
+<body style="background:#070707;color:#dfe9d8;font:20px monospace;padding:30px">Add <b>?e=your-event-id</b> to the link to watch a night live.</body></html>

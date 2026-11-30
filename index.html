@@ -48,9 +48,12 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
 #joinWin .body{display:flex;align-items:center;gap:14px}
 .blink{font:700 15px "Silkscreen",monospace;cursor:pointer;animation:bl 1s steps(2,start) infinite}
 @keyframes bl{to{opacity:.25}}
-#audioWin{width:300px}
-.band{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:6px;font-size:18px;margin-bottom:4px}
-.band .meter{height:16px;padding:2px;gap:2px}
+#audioWin{width:172px}
+#audioWin .bar{font-size:11px;padding:2px 4px 2px 7px}
+.body.mini{padding:5px 7px;display:grid;gap:3px}
+.band{display:grid;grid-template-columns:12px 1fr;align-items:center;gap:5px;font-size:15px;line-height:1}
+.band .meter{height:9px;padding:1px;gap:1px;border-width:2px}
+#micBtn{font-size:10px;padding:3px 6px;box-shadow:2px 2px 0 var(--ink);border-width:2px;margin-top:2px}
 #venueTag{position:fixed;left:30px;top:24px;z-index:20;min-width:260px}
 #venueTag .body{font-size:26px;line-height:1}
 #venueTag small{display:block;font-size:17px;color:var(--acc)}
@@ -83,6 +86,14 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
 #setup label{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;font-size:20px;margin-bottom:7px}
 #setup input,#setup select{font:20px "VT323",monospace;border:2px solid var(--ink);padding:1px 6px;background:#fff;color:var(--ink)}
 .hint{font-size:16px;opacity:.75}
+#liveWin{display:none;width:230px}
+#liveWin .bar{font-size:11px;padding:2px 6px}
+#liveWin .body{padding:6px 8px}
+#liveWin .stat{font-size:16px;padding:0}
+#liveWin .hint{font-size:13px}
+body.live #liveWin{display:block} body.live #joinWin, body.live #micBtn, body.live #venueTag .x{display:none}
+.dot{display:inline-block;width:10px;height:10px;background:var(--acc);margin-right:6px;animation:bl 1s steps(2,start) infinite}
+.dot.off{background:#777;animation:none}
 #passSide{display:flex;flex-direction:column;align-items:center;gap:10px;width:240px}
 #guestQR{width:180px;height:180px;image-rendering:pixelated;background:#fff;border:3px solid var(--ink)}
 .stat{display:flex;justify-content:space-between;gap:10px;border-bottom:2px dashed var(--ink);font-size:20px;padding:2px 0}
@@ -102,13 +113,21 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
     <div class="body"><span class="blink" onclick="openCreator()">▶ PRESS START TO JOIN</span>
       <button class="btn" onclick="openSnap()">SNAP</button>
       <button class="btn" onclick="toggleRoster()">GUESTS</button></div></div>
-  <div class="win" id="audioWin"><div class="bar"><span>AUDIO.EXE</span><span id="bpm">124 BPM</span></div>
+  <div class="win" id="liveWin"><div class="bar"><span>LIVE.EXE</span><span id="liveState"><i class="dot off"></i>CONNECTING</span></div>
     <div class="body">
-      <div class="band"><span>BASS</span><div class="meter" id="mBass"></div></div>
-      <div class="band"><span>MID</span><div class="meter" id="mMid"></div></div>
-      <div class="band"><span>HIGH</span><div class="meter" id="mHigh"></div></div>
-      <button class="btn" id="micBtn" style="width:100%;margin-top:4px" onclick="toggleMic()">MIC SYNC: OFF (AUTO BEAT)</button>
+      <div class="stat"><span>GUESTS TONIGHT</span><b id="lvGuests">0</b></div>
+      <div class="stat"><span>LAST 15 MIN</span><b id="lvRecent">0</b></div>
+      <div class="stat"><span>TOP CREW</span><b id="lvCrew">—</b></div>
+      <div class="stat"><span>DANCING NOW</span><b id="lvDance">0</b></div>
+      <p class="hint" id="lvNote" style="margin-top:6px">Live mirror of the booth. Same guests and music energy; paths may differ.</p>
     </div></div>
+  <div class="win flat" id="audioWin"><div class="bar"><span>AUDIO</span><span id="bpm">124 BPM</span></div>
+    <div class="body mini">
+      <div class="band"><span>B</span><div class="meter" id="mBass"></div></div>
+      <div class="band"><span>M</span><div class="meter" id="mMid"></div></div>
+      <div class="band"><span>H</span><div class="meter" id="mHigh"></div></div>
+      <button class="btn" id="micBtn" title="Mic sync (M)" onclick="toggleMic()">MIC: AUTO</button>
+    </div></div></div>
 </div>
 
 <div class="win" id="roster"><div class="bar"><span>GUESTS.EXE</span><button class="x" onclick="toggleRoster()">X</button></div>
@@ -177,17 +196,20 @@ const DEFAULTS = {
   venueName:'RED LANTERN', eventName:'FRIDAY HOUSE PARTY', igHandle:'@0kComputah',
   theme:'RED LANTERN', crews:['BARKADA','BIRTHDAY','BAND','VIP','TABLE 1','DANCERS','SOLO'],
   bpm:124, maxOnFloor:40, sessionSeconds:120, idleSeconds:30, cardAutoClose:25,
-  eventId:'', supabaseUrl:'', supabaseKey:'', galleryUrl:''
+  eventId:'',
+  // Paste your public values here so the LIVE viewer works on owners' devices (publishable key is safe to share; never the secret key)
+  supabaseUrl:'https://efhefewzhsyyaepscnaz.supabase.co', supabaseKey:'', galleryUrl:'https://0kcomputahparty.netlify.app/'
 };
 const store = { get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
                 set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
 const CONFIG = Object.assign({}, DEFAULTS, store.get('okc_config',{}));
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const evId = () => CONFIG.eventId || `${slug(CONFIG.venueName)}-${new Date(Date.now()-6*3600e3).toISOString().slice(0,10)}`; // nights before 6AM count as the previous date
+const LIVE = new URLSearchParams(location.search).get('live');
+const evId = () => LIVE || CONFIG.eventId || `${slug(CONFIG.venueName)}-${new Date(Date.now()-6*3600e3).toISOString().slice(0,10)}`; // nights before 6AM count as the previous date
 
 /* ---------- DATA COLLECTOR: every booth + room event becomes a row ---------- */
 const LOG = store.get('okc_log',[]); let logDirty=false;
-function logEv(type, extra){ LOG.push(Object.assign({t:Date.now(), type, event:evId()}, extra||{}));
+function logEv(type, extra){ if (LIVE) return; LOG.push(Object.assign({t:Date.now(), type, event:evId()}, extra||{}));
   if (LOG.length>20000){ const cut=LOG.length-20000; LOG.splice(0,cut); store.set('okc_logsync',Math.max(0,store.get('okc_logsync',0)-cut)); }
   logDirty=true; }
 setInterval(()=>{ if (logDirty){ store.set('okc_log',LOG); logDirty=false; } }, 5000);
@@ -226,21 +248,21 @@ let actx=null, analyser=null, micStream=null, fft=null; const synthStart = perfo
 
 async function toggleMic(){
   const btn = document.getElementById('micBtn');
-  if (AU.mic){ micStream && micStream.getTracks().forEach(t=>t.stop()); AU.mic=false; btn.textContent='MIC SYNC: OFF (AUTO BEAT)'; btn.classList.remove('hot'); return; }
+  if (AU.mic){ micStream && micStream.getTracks().forEach(t=>t.stop()); AU.mic=false; btn.textContent='MIC: AUTO'; btn.classList.remove('hot'); return; }
   try{
     micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     actx = new (window.AudioContext||window.webkitAudioContext)();
     analyser = actx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.55;
     actx.createMediaStreamSource(micStream).connect(analyser);
     fft = new Uint8Array(analyser.frequencyBinCount); AU.mic = true; AU.intervals = [];
-    btn.textContent='MIC SYNC: LIVE'; btn.classList.add('hot');
-  }catch(e){ btn.textContent='NO MIC — AUTO BEAT'; }
+    btn.textContent='MIC: LIVE'; btn.classList.add('hot');
+  }catch(e){ btn.textContent='NO MIC'; }
 }
 window.toggleMic = toggleMic;
 
 function band(a,z){ let s=0; for(let i=a;i<z;i++) s+=fft[i]; return s/((z-a)*255); }
 function updateAudio(now){
-  if (AU.mic && analyser){
+  if (AU.mic && analyser && !LIVE){
     analyser.getByteFrequencyData(fft);
     const bs = Math.min(1, band(1,6)*1.5), md = Math.min(1, band(6,48)*1.9), hi = Math.min(1, band(48,200)*3);
     AU.bass = AU.bass*0.35 + bs*0.65; AU.mid = AU.mid*0.6 + md*0.4; AU.high = AU.high*0.5 + hi*0.5;
@@ -258,8 +280,13 @@ function updateAudio(now){
     AU.bass = Math.pow(1-ph,3);
     AU.high = Math.pow(1-eighth,5)*(ph>=.5?1:.45);                 // off-beat hats
     AU.mid  = 0.4 + 0.35*Math.sin(t/(spb*4)*Math.PI*2);             // 4-bar chord swell
-    if (AU.beatCount % 32 >= 24) AU.hypeUntil = now + 200;          // 8-beat "drop" every 8 bars
+    if (!LIVE && AU.beatCount % 32 >= 24) AU.hypeUntil = now + 200;          // 8-beat "drop" every 8 bars
     for (let i=0;i<24;i++) AU.bins[i] = Math.min(1,(AU.bass*(1-i/24) + AU.high*(i/24)*0.8 + AU.mid*0.3)*(0.65+0.35*Math.random()));
+  }
+  if (LIVE){                       // reshape the local beat with the booth's real levels
+    const fresh = now - LV.at < 10000;
+    AU.bass *= fresh ? (0.35 + LV.b*1.1) : 0.25; AU.mid = AU.mid*0.85 + (fresh?LV.m:0.2)*0.15; AU.high *= fresh ? (0.3 + LV.h*1.2) : 0.2;
+    if (fresh && LV.hype) AU.hypeUntil = now + 600;
   }
   AU.phase = Math.min(1,(now-AU.lastBeat)/(60000/AU.bpm));
   AU.pulse = Math.max(0, 1-AU.phase*2.2);
@@ -466,7 +493,7 @@ function load(){
   }
   refreshRoster();
 }
-function save(){ store.set('okc_guests_v2', guests.slice(-300).map(g=>g.toJSON())); refreshRoster(); }
+function save(){ if (LIVE){ refreshRoster(); return; } store.set('okc_guests_v2', guests.slice(-300).map(g=>g.toJSON())); refreshRoster(); }
 
 /* ====================== 6. VENUE RENDER ====================== */
 const LANTERNS = [[40,14],[86,24],[132,12],[226,22],[346,14],[60,124],[140,132],[220,122],[300,140],[380,128],[440,118],[500,128],[560,124],[610,132],[120,214],[600,256],[240,200],[50,262]];
@@ -587,6 +614,7 @@ function drawLights(c,t){
 let tick = 0; const ENG={n:0,b:0,m:0,h:0,last:Date.now()}; let wasHype=false, lastDrop=0;
 function frame(now){
   tick++; updateAudio(now); pollPad();
+  LV.acc.n++; LV.acc.b+=AU.bass; LV.acc.m+=AU.mid; LV.acc.h+=AU.high;
   ENG.n++; ENG.b+=AU.bass; ENG.m+=AU.mid; ENG.h+=AU.high;
   if (Date.now()-ENG.last>60000){ const b2=ENG.b/ENG.n, m=ENG.m/ENG.n, h=ENG.h/ENG.n;
     logEv('energy',{bass:+b2.toFixed(3),mid:+m.toFixed(3),high:+h.toFixed(3),e:+((b2+m+h)/3).toFixed(3),bpm:AU.bpm,mic:AU.mic,onFloor:floorGuests().filter(g=>g.state==='dance').length});
@@ -620,8 +648,8 @@ function drawLabels(fl){
 }
 function meter(el,v,n){ let h=''; const f=Math.round(v*n); for(let i=0;i<n;i++) h+=`<i class="${i<f?'':'e'}"></i>`; el.innerHTML=h; }
 const mB=document.getElementById('mBass'), mM=document.getElementById('mMid'), mH=document.getElementById('mHigh');
-function drawMeters(){ meter(mB,AU.bass,12); meter(mM,AU.mid,12); meter(mH,AU.high,12);
-  document.getElementById('bpm').textContent = (AU.hype>.5?'DROP! ':'') + AU.bpm+' BPM'; }
+function drawMeters(){ meter(mB,AU.bass,10); meter(mM,AU.mid,10); meter(mH,AU.high,10);
+  document.getElementById('bpm').textContent = (AU.hype>.5?'DROP ':'') + AU.bpm+' BPM'; }
 
 /* ====================== 8. CREATOR ====================== */
 const ROWS = [{k:'name',l:'NAME'},{k:'group',l:'CREW'},{k:'skin',l:'SKIN'},{k:'hairStyle',l:'HAIR'},{k:'hairColor',l:'HAIR COLOR'},
@@ -652,7 +680,7 @@ function renderTimer(){ meter(document.getElementById('tMeter'), left/CONFIG.ses
   const m=String(Math.floor(left/60)).padStart(2,'0'), s=String(left%60).padStart(2,'0');
   document.getElementById('timerTxt').textContent=`${m}:${s}`;
   document.getElementById('timerRem').textContent = idle>=CONFIG.idleSeconds-10 ? `IDLE… ${CONFIG.idleSeconds-idle}s` : `${left} SEC LEFT`; }
-function openCreator(){ if (creatorOn) return; closeSnap(); creatorOn=true; sessionStart=Date.now(); logEv('session_start'); left=CONFIG.sessionSeconds; idle=0; row=0; nameEdit=false;
+function openCreator(){ if (creatorOn || LIVE) return; closeSnap(); creatorOn=true; sessionStart=Date.now(); logEv('session_start'); left=CONFIG.sessionSeconds; idle=0; row=0; nameEdit=false;
   buildRows(); sync(); highlight(); renderTimer(); document.getElementById('creator').classList.add('on');
   clearInterval(timer); timer=setInterval(()=>{ left--; idle++; renderTimer();
     if (idle>=CONFIG.idleSeconds) closeCreator('idle'); else if (left<=0) spawnPlayer(); },1000); }
@@ -662,7 +690,7 @@ function randomize(){ idle=0; const names=['PIXEL','NOVA','BYTE','KIKO','MISO','
   for (const r of ROWS) if (r.k!=='name') draft[r.k]=Math.floor(Math.random()*lenOf(r.k)); sync(); }
 function spawnPlayer(){ const g = new Guest({...draft, name:draft.name||'GUEST', group:CONFIG.crews[draft.group]}, true);
   guests.push(g); me=g; save(); logEv('join',{guest:g.id,crew:g.group,build:Math.round((Date.now()-sessionStart)/1000)});
-  closeCreator('join'); PENDING.add(g.id); store.set('okc_pending',[...PENDING]); flushUploads(); setTimeout(()=>openSnap(true), 900); }
+  closeCreator('join'); liveJoin(g); PENDING.add(g.id); store.set('okc_pending',[...PENDING]); flushUploads(); setTimeout(()=>openSnap(true), 900); }
 setInterval(()=>{ if (creatorOn) sync(); }, 120);
 Object.assign(window,{openCreator,closeCreator,randomize,spawnPlayer});
 
@@ -799,23 +827,74 @@ async function uploadGuest(g){
     const {error} = await s.storage.from('passes').upload(`${base}-${suffix}.png`, blob, {contentType:'image/png', upsert:false});
     if (error && !/exist|duplicate/i.test(error.message)) throw error; }
   const {error} = await s.from('guests').insert({id:g.id, event_id:g.eventId, venue:CONFIG.venueName, name:g.name, crew:g.group,
-    joined_at:new Date(g.joinedAt).toISOString(), card_path:`${base}-card.png`, story_path:`${base}-story.png`});
+    joined_at:new Date(g.joinedAt).toISOString(), card_path:`${base}-card.png`, story_path:`${base}-story.png`,
+    avatar:{skin:g.skin,hairStyle:g.hairStyle,hairColor:g.hairColor,expression:g.expression,acc:g.acc,top:g.top,bottom:g.bottom}});
   if (error && error.code!=='23505') throw error;
   return true;
 }
 async function flushUploads(){
+  if (LIVE) return;
   if (flushing || !PENDING.size){ cloudStatus(); return; } flushing=true;
   for (const id of [...PENDING]){ const g = guests.find(x=>x.id===id); if (!g){ PENDING.delete(id); continue; }
     try{ if (await uploadGuest(g)){ lastErr=''; PENDING.delete(id); logEv('upload_ok',{guest:id}); } else break; }
     catch(e){ lastErr=String(e.message||e); logEv('upload_fail',{guest:id,reason:lastErr.slice(0,80)}); console.warn('UPLOAD FAILED:',e); break; } }
   store.set('okc_pending',[...PENDING]); flushing=false; cloudStatus(); }
-async function syncLogs(){ const s = await getSB(); if (!s) return; const from = store.get('okc_logsync',0), rows = LOG.slice(from, from+500); if (!rows.length) return;
+async function syncLogs(){ if (LIVE) return; const s = await getSB(); if (!s) return; const from = store.get('okc_logsync',0), rows = LOG.slice(from, from+500); if (!rows.length) return;
   const {error} = await s.from('event_logs').insert(rows.map(r=>({event_id:r.event, t:new Date(r.t).toISOString(), type:r.type, data:r})));
   if (!error) store.set('okc_logsync', from+rows.length); else console.warn(error); }
 function cloudStatus(){ const el=document.getElementById('cloud'); if (!el) return;
   el.textContent = !CONFIG.supabaseUrl ? 'LOCAL' : (PENDING.size ? `${PENDING.size} QUEUED${lastErr?' ⚠':''}` : 'SYNCED');
   const box=document.getElementById('cloudErr'); if (box) box.textContent = lastErr ? 'LAST UPLOAD ERROR: '+lastErr : (PENDING.size?'Uploads waiting — retrying every 30s.':'Cloud OK.'); }
 setInterval(()=>{ flushUploads(); syncLogs(); }, 30000);
+/* ---------- LIVE: booth broadcasts, owners watch (booth.html?live=EVENT_ID) ---------- */
+const LV = {b:0,m:0,h:0,hype:false,at:0, acc:{n:0,b:0,m:0,h:0}};
+let liveCh = null;
+async function liveChannel(){ if (LIVE) return null; if (liveCh) return liveCh; const s = await getSB(); if (!s) return null;
+  liveCh = s.channel('okc-live-'+evId(), {config:{broadcast:{self:false}}}); liveCh.subscribe(); return liveCh; }
+setInterval(async ()=>{ if (LIVE) return; const a = LV.acc; if (!a.n) return;
+  const payload = {b:+(a.b/a.n).toFixed(2), m:+(a.m/a.n).toFixed(2), h:+(a.h/a.n).toFixed(2), bpm:AU.bpm, hype:AU.hype>.5,
+    theme:CONFIG.theme, venue:CONFIG.venueName, eventName:CONFIG.eventName};
+  Object.assign(a,{n:0,b:0,m:0,h:0});
+  try{ const ch = await liveChannel(); if (ch) ch.send({type:'broadcast', event:'tick', payload}); }catch(e){} }, 500);
+function liveJoin(g){ liveChannel().then(ch=>{ if (ch) ch.send({type:'broadcast', event:'join', payload:g.toJSON()}); }).catch(()=>{}); }
+
+function addLiveGuest(r, isNew){
+  if (guests.some(g=>g.id===r.id)) return;
+  const a = r.avatar || r, spot = WAYPOINTS[Math.floor(Math.random()*WAYPOINTS.length)];
+  const g = new Guest({...a, id:r.id, name:r.name, group:r.crew||r.group, eventId:LIVE,
+    joinedAt: r.joined_at ? Date.parse(r.joined_at) : r.joinedAt, x: spot.a==='dance'?DANCE.x:spot.x, y: spot.a==='dance'?DANCE.y:spot.y}, !!isNew);
+  guests.push(g); updateLiveStats();
+}
+function updateLiveStats(){
+  const $=id=>document.getElementById(id), now=Date.now(), crews={};
+  guests.forEach(g=>crews[g.group]=(crews[g.group]||0)+1);
+  $('lvGuests').textContent = guests.length;
+  $('lvRecent').textContent = guests.filter(g=>now-g.joinedAt<900000).length;
+  $('lvCrew').textContent = Object.entries(crews).sort((x,y)=>y[1]-x[1])[0]?.[0] || '—';
+  $('lvDance').textContent = floorGuests().filter(g=>g.state==='dance').length;
+  const on = now - LV.at < 10000;
+  $('liveState').innerHTML = on ? '<i class="dot"></i>LIVE' : '<i class="dot off"></i>BOOTH OFFLINE';
+  document.getElementById('guestCount').textContent = guests.length+' IN';
+}
+async function liveInit(){
+  document.body.classList.add('live'); guests = [];
+  const note = document.getElementById('lvNote');
+  const s = await getSB();
+  if (!s){ note.textContent = 'Live view needs the Supabase URL + publishable key pasted into this file (DEFAULTS).'; return; }
+  const {data, error} = await s.from('guests').select('id,name,crew,joined_at,avatar').eq('event_id', LIVE).order('joined_at');
+  if (error){ note.textContent = 'Could not load guests: '+error.message; return; }
+  (data||[]).forEach(r=>addLiveGuest(r,false));
+  s.channel('okc-live-'+LIVE)
+    .on('broadcast', {event:'tick'}, ({payload:p})=>{ Object.assign(LV,{b:p.b,m:p.m,h:p.h,hype:p.hype,at:Date.now()}); CONFIG.bpm = p.bpm||CONFIG.bpm;
+      if (p.theme!==CONFIG.theme || p.venue!==CONFIG.venueName || p.eventName!==CONFIG.eventName){ CONFIG.theme=p.theme; CONFIG.venueName=p.venue; CONFIG.eventName=p.eventName; applyTheme(); } })
+    .on('broadcast', {event:'join'}, ({payload})=>addLiveGuest(payload,true))
+    .subscribe();
+  s.channel('okc-guests-'+LIVE)
+    .on('postgres_changes', {event:'INSERT', schema:'public', table:'guests', filter:`event_id=eq.${LIVE}`}, ({new:r})=>addLiveGuest(r,true))
+    .subscribe();
+  setInterval(updateLiveStats, 2000); updateLiveStats();
+}
+
 async function retryNow(){ sb=null; document.getElementById('cloudErr').textContent='Retrying…'; await flushUploads(); }
 window.retryNow = retryNow;
 
@@ -875,7 +954,7 @@ function saveSetup(){ const $=id=>document.getElementById(id);
   CONFIG.theme=$('sTheme').value; CONFIG.crews=$('sCrews').value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean).slice(0,10); if(!CONFIG.crews.length) CONFIG.crews=DEFAULTS.crews;
   CONFIG.bpm=Math.min(180,Math.max(70,+$('sBpm').value||124)); CONFIG.maxOnFloor=Math.min(80,Math.max(5,+$('sMax').value||40));
   draft.group=Math.min(draft.group,CONFIG.crews.length-1);
-  CONFIG.eventId=slug($('sEventId').value); CONFIG.supabaseUrl=(()=>{ const u=$('sSbUrl').value.trim(), d=u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i); if (d) return `https://${d[1]}.supabase.co`; const m=u.match(/^https?:\/\/[^/]+/i); return m?m[0].replace(/^http:/,'https:'):u; })(); CONFIG.supabaseKey=$('sSbKey').value.trim(); CONFIG.galleryUrl=normUrl($('sGallery').value); sb=null;
+  CONFIG.eventId=slug($('sEventId').value); CONFIG.supabaseUrl=(()=>{ const u=$('sSbUrl').value.trim(), d=u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i); if (d) return `https://${d[1]}.supabase.co`; const m=u.match(/^https?:\/\/[^/]+/i); return m?m[0].replace(/^http:/,'https:'):u; })(); CONFIG.supabaseKey=$('sSbKey').value.trim(); CONFIG.galleryUrl=normUrl($('sGallery').value); sb=null; liveCh=null;
   const {venueName,eventName,theme,crews,bpm,maxOnFloor,eventId,supabaseUrl,supabaseKey,galleryUrl}=CONFIG; store.set('okc_config',{venueName,eventName,theme,crews,bpm,maxOnFloor,eventId,supabaseUrl,supabaseKey,galleryUrl}); cloudStatus(); flushUploads();
   applyTheme(); closeSetup(); }
 function clearGuests(){ const b=document.getElementById('clearBtn'); if (b.textContent!=='SURE? CLICK AGAIN'){ b.textContent='SURE? CLICK AGAIN'; return; }
@@ -885,6 +964,7 @@ Object.assign(window,{toggleRoster,openSetup,closeSetup,saveSetup,clearGuests});
 /* ====================== 11. INPUT: KEYBOARD + ARCADE GAMEPAD ====================== */
 const CHARS=' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
 function act(a){
+  if (LIVE) return;
   if (document.getElementById('setup').classList.contains('on') || document.getElementById('report').classList.contains('on')) return;
   if (!creatorOn){
     if (a==='a') { document.getElementById('snap').classList.contains('on') ? closeSnap() : openCreator(); }
@@ -906,6 +986,7 @@ function act(a){
   else if (a==='y' && row===0){ nameEdit=true; cursor=0; highlight(); }
 }
 addEventListener('keydown', e=>{
+  if (LIVE) return;
   const typing = e.target && (e.target.tagName==='INPUT'||e.target.tagName==='SELECT');
   if (document.getElementById('setup').classList.contains('on')){ if (e.key==='Escape') closeSetup(); return; }
   if (document.getElementById('report').classList.contains('on')){ if (e.key==='Escape') closeReport(); return; }
@@ -931,7 +1012,7 @@ function pollPad(){
 
 /* ====================== BOOT ====================== */
 document.getElementById('hearts').innerHTML = [0,1,2].map(()=>`<svg width="35" height="30" viewBox="0 0 7 6" shape-rendering="crispEdges"><path fill="var(--acc)" d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z"/></svg>`).join('');
-applyTheme(); load(); cloudStatus(); flushUploads(); requestAnimationFrame(frame);
+applyTheme(); if (LIVE){ liveInit(); } else { load(); cloudStatus(); flushUploads(); } requestAnimationFrame(frame);
 }
 </script>
 </body>
