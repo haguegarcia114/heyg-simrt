@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HOUSE_PARTY.EXE — 0kcomputah</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
 /*
@@ -208,8 +208,15 @@ body.crt .blink, body.crt .bar span{white-space:nowrap}
     <div id="repStats" style="display:grid;grid-template-columns:1fr 1fr;gap:2px 24px"></div>
     <p style="font-size:19px;margin-top:10px">CHECK-INS PER 15 MIN</p><canvas id="repJoins" width="360" height="40"></canvas>
     <p style="font-size:19px;margin-top:8px">CROWD ENERGY PER MINUTE</p><canvas id="repEnergy" width="360" height="40"></canvas>
-    <div class="foot" style="margin-top:10px"><span style="display:flex;gap:8px"><button class="btn" onclick="exportCSV()">EXPORT CSV</button><button class="btn" onclick="exportSummary()">SUMMARY JSON</button></span><button class="btn hot" onclick="closeReport()">CLOSE</button></div>
+    <div class="foot" style="margin-top:10px"><span style="display:flex;gap:8px"><button class="btn hot" onclick="openExport('report')">REPORT PNG</button><button class="btn hot" onclick="openExport('wall')">GUEST WALL PNG</button><button class="btn" onclick="exportCSV()">CSV</button><button class="btn" onclick="exportSummary()">JSON</button></span><button class="btn hot" onclick="closeReport()">CLOSE</button></div>
     <p class="hint" style="margin-top:6px">Anonymous: guests pick nicknames, no contacts collected. Data stays on this laptop unless Supabase is set up.</p></div></div></div>
+
+<div class="modal" id="export"><div class="win"><div class="bar"><span id="expTitle">EXPORT.EXE</span><button class="x" onclick="closeExport()">X</button></div>
+  <div class="body" style="display:flex;flex-direction:column;gap:10px;align-items:center">
+    <canvas id="expCanvas" width="1080" height="1350" style="height:min(70vh,760px);aspect-ratio:1080/1350;border:3px solid var(--ink);display:block"></canvas>
+    <div class="foot" style="width:100%"><span class="hint">1080×1350 · Instagram / Messenger ready</span>
+      <span style="display:flex;gap:8px"><button class="btn" onclick="closeExport()">BACK</button><button class="btn hot" onclick="saveExport()">SAVE PNG</button></span></div>
+  </div></div></div>
 
 <script>
 {
@@ -704,7 +711,7 @@ function drawMeters(){ meter(mB,AU.bass,12); meter(mM,AU.mid,12); meter(mH,AU.hi
 function fitModal(id){ const m=document.getElementById(id); if (!m || !m.classList.contains('on')) return;
   const el=m.firstElementChild; el.style.transform='none'; const r=el.getBoundingClientRect();
   const k=Math.min(1.25, (innerWidth*0.97)/(r.width+20), (innerHeight*0.95)/(r.height+20)); el.style.transform=`scale(${k.toFixed(3)})`; }
-function refit(){ ['creator','snap','setup','report'].forEach(fitModal); }
+function refit(){ ['creator','snap','setup','report','export'].forEach(fitModal); }
 
 /* ====================== 8. CREATOR ====================== */
 const ROWS = [{k:'name',l:'NAME'},{k:'group',l:'CREW'},{k:'skin',l:'SKIN'},{k:'hairStyle',l:'HAIR'},{k:'hairColor',l:'HAIR COLOR'},
@@ -942,6 +949,128 @@ function exportCSV(){ const keys=['iso','type','event','guest','crew','build','r
 function exportSummary(){ download(`${evId()}-summary.json`, JSON.stringify(summary(),null,2), 'application/json'); }
 Object.assign(window,{saveStory,openReport,closeReport,exportCSV,exportSummary});
 
+/* ---------- EXPORTS: owner dashboard PNG + guest wall PNG ---------- */
+const RP = {bg:'#0a0f1f', card:'#141b34', card2:'#1b2446', line:'#26305a', ink:'#eef1ff', dim:'#8c95bd', g:'#2ee87a', g2:'#1fa65a', g3:'#9ff5c4', g4:'#0f5c3a', mute:'#33406e'};
+const SG = '"Space Grotesk", "Segoe UI", sans-serif';
+function rr(c,x,y,w,h,r,fill){ c.beginPath(); c.roundRect(x,y,w,h,r); c.fillStyle=fill; c.fill(); }
+function tx(c,t,x,y,size,col,weight,align){ c.font=`${weight||500} ${size}px ${SG}`; c.fillStyle=col; c.textAlign=align||'left'; c.textBaseline='alphabetic'; c.fillText(t,x,y); }
+function rCard(c,x,y,w,h,label,title){ rr(c,x,y,w,h,28,RP.card); tx(c,label,x+28,y+44,22,RP.dim,500); if (title) tx(c,title,x+28,y+86,34,RP.ink,700); }
+function mix(a,b,t){ const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)); const A=p(a),B=p(b); return `rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`; }
+const fmtT = t => new Date(+t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+
+function drawReport(c){
+  const S = summary(), rows = evRows(), M = 48, FW = 1080 - M*2;
+  c.imageSmoothingEnabled = true; c.fillStyle = RP.bg; c.fillRect(0,0,1080,1350);
+  c.strokeStyle='rgba(255,255,255,.035)'; c.lineWidth=1; for (let x=0;x<1080;x+=36){ c.beginPath(); c.moveTo(x,0); c.lineTo(x,1350); c.stroke(); }
+  // header
+  rr(c,M,44,330,40,20,RP.card2); tx(c,'0KCOMPUTAH  //  NIGHT REPORT',M+20,71,18,RP.g,700);
+  tx(c,CONFIG.venueName,M,146,58,RP.ink,700);
+  const day = rows[0] ? new Date(rows[0].t).toLocaleDateString([], {weekday:'short', month:'short', day:'numeric', year:'numeric'}) : '';
+  tx(c,`${CONFIG.eventName}  ·  ${day}  ·  ${S.activeFrom}–${S.activeTo}`,M,186,24,RP.dim,500);
+
+  // KPI row
+  const kw = (FW-48)/3, ky = 222, kh = 176;
+  const peakEntry = Object.entries(S.checkinsPer15).sort((a,z)=>z[1]-a[1])[0];
+  [['Guests checked in', String(S.guests), `${S.sessions} sessions started`],
+   ['Booth completion', S.completionPct+'%', `avg build ${S.avgBuildSec}s`],
+   ['Peak 15 minutes', peakEntry?fmtT(peakEntry[0]):'—', peakEntry?`+${peakEntry[1]} arrivals`:'no data yet']].forEach(([l,v,sub],i)=>{
+    const x = M + i*(kw+24); rCard(c,x,ky,kw,kh,l);
+    tx(c,v,x+28,ky+122,i===2?50:68,RP.ink,700); tx(c,sub,x+28,ky+156,20,RP.g,500);
+    if (i===1){ rr(c,x+kw-128,ky+98,100,12,6,RP.mute); rr(c,x+kw-128,ky+98,Math.max(8,100*S.completionPct/100),12,6,RP.g); }
+  });
+
+  // check-ins per 15 min
+  let y = 422; rCard(c,M,y,FW,330,'Check-ins per 15 minutes','Arrival curve');
+  const ks = Object.keys(S.checkinsPer15).map(Number).sort((a,z)=>a-z), jv = [], jt = [];
+  if (ks.length) for (let k=ks[0]; k<=ks[ks.length-1]; k+=900000){ jv.push(S.checkinsPer15[k]||0); jt.push(k); }
+  const cx0 = M+28, cw = FW-56, cy0 = y+120, ch = 160;
+  if (!jv.length) tx(c,'No check-ins yet',cx0,cy0+90,26,RP.dim);
+  else {
+    const mx = Math.max(...jv), n = jv.length, gap = n>24?4:8, bw = Math.min(56, (cw - gap*(n-1))/n), total = n*bw+(n-1)*gap, sx = cx0 + (cw-total)/2;
+    jv.forEach((v,i)=>{ const h = Math.max(8, v/mx*ch), x = sx + i*(bw+gap), top = cy0 + ch - h;
+      rr(c,x,cy0,bw,ch,Math.min(14,bw/2),RP.card2); rr(c,x,top,bw,h,Math.min(14,bw/2), v===mx?RP.g:RP.g4);
+      if (v===mx){ const lbl = `${v} guests`; c.font=`700 18px ${SG}`; const lw = c.measureText(lbl).width+20;
+        rr(c,x+bw/2-lw/2,top-40,lw,30,15,RP.ink); tx(c,lbl,x+bw/2,top-19,18,RP.bg,700,'center'); }
+      if (n<=12 || i%Math.ceil(n/8)===0) tx(c,fmtT(jt[i]),x+bw/2,cy0+ch+30,16,RP.dim,500,'center'); });
+  }
+
+  // crew mix donut + booth funnel
+  y = 776; const hw = (FW-24)/2;
+  rCard(c,M,y,hw,320,'Who came','Crew mix');
+  const crews = Object.entries(S.crews).sort((a,z)=>z[1]-a[1]); const top4 = crews.slice(0,4), other = crews.slice(4).reduce((t,e)=>t+e[1],0);
+  if (other) top4.push(['OTHER',other]);
+  const tot = top4.reduce((t,e)=>t+e[1],0), dc = [RP.g, RP.g2, RP.g3, RP.g4, RP.mute];
+  const ox = M+120, oy = y+205, R = 72;
+  if (!tot) tx(c,'—',ox,oy,40,RP.dim,700,'center');
+  else { let a0 = -Math.PI/2; top4.forEach(([k,v],i)=>{ const a1 = a0 + v/tot*Math.PI*2; c.beginPath(); c.arc(ox,oy,R,a0,a1); c.arc(ox,oy,R-30,a1,a0,true); c.closePath(); c.fillStyle=dc[i]; c.fill(); a0=a1; });
+    tx(c,String(tot),ox,oy+10,30,RP.ink,700,'center');
+    top4.forEach(([k,v],i)=>{ const ly = y+150+i*34; rr(c,M+230,ly-14,14,14,4,dc[i]); tx(c,k.slice(0,10),M+254,ly,18,RP.ink,500); tx(c,Math.round(v/tot*100)+'%',M+hw-28,ly,18,RP.dim,700,'right'); }); }
+
+  const fx = M+hw+24; rCard(c,fx,y,hw,320,'Booth engagement','Funnel');
+  const funnel = [['Started',S.sessions],['Joined the party',S.guests],['Saved a pass',S.passSaves],['Uploaded to gallery',S.uploaded]], fmax = Math.max(1,...funnel.map(f=>f[1]));
+  funnel.forEach(([k,v],i)=>{ const ly = y+118+i*48, w = Math.max(10,(hw-56)*(v/fmax));
+    rr(c,fx+28,ly,hw-56,36,12,RP.card2); rr(c,fx+28,ly,w,36,12,[RP.g,RP.g2,RP.g4,RP.mute][i]);
+    tx(c,k,fx+42,ly+24,17,i<2?RP.bg:RP.ink,700); tx(c,String(v),fx+hw-42,ly+24,18,RP.ink,700,'right'); });
+
+  // energy heatmap (bass / mid / high per 10 min)
+  y = 1120; rCard(c,M,y,FW,180,'Crowd energy · from the booth mic',`Peak ${S.peakEnergyAt}  ·  max ${S.maxDancing} dancing  ·  ${S.drops} drops`);
+  const en = rows.filter(r=>r.type==='energy');
+  if (!en.length) tx(c,'Energy logs every minute — leave the booth running',M+28,y+140,20,RP.dim);
+  else {
+    const t0 = en[0].t, step = Math.max(600000, Math.ceil((en[en.length-1].t - t0)/36/600000)*600000), cols = Math.floor((en[en.length-1].t - t0)/step)+1;
+    const bucket = Array.from({length:cols},()=>({b:0,m:0,h:0,n:0})); en.forEach(r=>{ const i=Math.floor((r.t-t0)/step), q=bucket[i]; q.b+=r.bass||0; q.m+=r.mid||0; q.h+=r.high||0; q.n++; });
+    const lab = ['BASS','MID','HIGH'], keys = ['b','m','h'], gx = M+108, gw = FW-136, cs = Math.min(30, gw/cols - 4);
+    keys.forEach((k,ri)=>{ const vals = bucket.map(q=>q.n?q[k]/q.n:0), mxv = Math.max(.01,...vals);
+      tx(c,lab[ri],M+28,y+116+ri*20+ri*2,15,RP.dim,700);
+      vals.forEach((v,i)=> rr(c, gx + i*(cs+4), y+102+ri*(cs>18?22:20), cs, Math.min(18,cs), 4, mix(RP.card2, RP.g, v/mxv))); });
+  }
+  tx(c,'HOUSE_PARTY.EXE  ·  @0kComputah',M,1334,18,RP.dim,500);
+  tx(c,'Anonymous nicknames · no personal data',1080-M,1334,18,RP.dim,500,'right');
+}
+
+function drawWall(c){
+  const list = guests.filter(g=>g.eventId===evId()).sort((a,z)=>a.joinedAt-z.joinedAt);
+  const people = list.length ? list : [...guests];
+  c.imageSmoothingEnabled = false; c.textBaseline='middle';
+  c.fillStyle='#070707'; c.fillRect(0,0,1080,1350);
+  c.fillStyle='rgba(255,255,255,.05)'; for (let y=0;y<1350;y+=10) for (let x=(y%20?5:0);x<1080;x+=10) c.fillRect(x,y,2,2);
+  [0,1,2].forEach(i=>pxHeart(c,70+i*84,40,10,T.trim));
+  let r = cardWin(c,90,110,930,200,'GUESTLIST.EXE');
+  c.fillStyle=INK; c.textAlign='left'; fitText(c,`${people.length} GUESTS @ ${CONFIG.venueName}`,r.w-40,52,'"Silkscreen", monospace'); c.fillText(`${people.length} GUESTS @ ${CONFIG.venueName}`,r.x+20,r.y+44);
+  const d = people[0] ? new Date(people[0].joinedAt) : new Date();
+  c.fillStyle=T.trim; c.font='700 26px "Silkscreen", monospace'; c.fillText(`${CONFIG.eventName} · ${d.toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'}).toUpperCase()}`.slice(0,40),r.x+20,r.y+100);
+  r = cardWin(c,90,350,930,880,'CAPTURED...');
+  // pick the largest whole-number scale that fits everyone
+  const n = Math.max(1,people.length);
+  const fitFor = uh => { let b={s:0,cols:n,uh}; for (let cols=1; cols<=n; cols++){ const rowsN=Math.ceil(n/cols), sc2=Math.floor(Math.min(r.w/cols/26, (r.h-10)/rowsN/uh)); if (sc2>b.s) b={s:sc2,cols,uh}; } return b; };
+  let best = fitFor(46);                         // room for name tags?
+  if (best.s < 3) best = fitFor(36);             // too many guests: avatars only
+  const s = Math.max(1,Math.min(12,best.s)), cols = best.cols, rowsN = Math.ceil(n/cols), cw = r.w/cols, chh = Math.min((r.h-10)/rowsN, (best.uh||36)*s);
+  const gy = r.y + Math.floor((r.h - chh*rowsN)/2), names = best.uh===46 && s >= 3;
+  people.forEach((g,i)=>{ const col=i%cols, row=Math.floor(i/cols), cx=Math.round(r.x+cw*col+cw/2), base=Math.round(gy+chh*row+33*s);
+    drawAvatar(c,g,cx,base,s,{state:i%3===0?'cheer':'idle',dir:i%2?1:-1,armWave:-1});
+    if (names){ c.fillStyle=INK; c.textAlign='center'; c.font=`700 ${Math.min(24,Math.max(16,s*4))}px "Silkscreen", monospace`; c.fillText(g.name, cx, base + Math.round(s*6)); } });
+  // footer + IG QR
+  c.fillStyle=MINT; c.textAlign='left'; c.font='700 24px "Silkscreen", monospace'; c.fillText('HOUSE_PARTY.EXE // 0KCOMPUTAH',70,1300);
+  const qn=QR.length, cell=3, qs=cell*(qn+2), qx=1010-qs, qy=1262-qs/2+20;
+  c.fillStyle='#fff'; c.fillRect(qx,qy,qs,qs); c.fillStyle=INK; QR.forEach((row,j)=>{ for (let i=0;i<qn;i++) if (row[i]==='1') c.fillRect(qx+(i+1)*cell,qy+(j+1)*cell,cell,cell); });
+  c.fillStyle=MINT; c.textAlign='right'; c.font='700 20px "Silkscreen", monospace'; c.fillText(CONFIG.igHandle,qx-14,1300);
+}
+
+let expKind = 'report';
+async function openExport(kind){
+  expKind = kind; try{ await document.fonts.load(`700 40px ${SG}`); await document.fonts.load('700 24px "Silkscreen"'); }catch(e){}
+  const cv = document.getElementById('expCanvas'), c = cv.getContext('2d');
+  c.clearRect(0,0,1080,1350); kind==='wall' ? drawWall(c) : drawReport(c);
+  cv.style.imageRendering = kind==='wall' ? 'pixelated' : 'auto';
+  document.getElementById('expTitle').textContent = kind==='wall' ? 'GUEST_WALL.EXE' : 'NIGHT_REPORT.EXE';
+  closeReport(); document.getElementById('export').classList.add('on'); fitModal('export');
+}
+function closeExport(){ document.getElementById('export').classList.remove('on'); openReport(); }
+function saveExport(){ const a=document.createElement('a'); a.download=`${evId()}-${expKind==='wall'?'guest-wall':'night-report'}.png`;
+  a.href=document.getElementById('expCanvas').toDataURL('image/png'); a.click(); logEv(expKind+'_export'); }
+Object.assign(window,{openExport,closeExport,saveExport});
+
 /* ====================== 10. ROSTER + SETUP ====================== */
 function esc(s){ return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function refreshRoster(){ document.getElementById('guestCount').textContent = guests.length+' IN';
@@ -971,7 +1100,7 @@ Object.assign(window,{toggleRoster,openSetup,closeSetup,saveSetup,clearGuests,to
 /* ====================== 11. INPUT: KEYBOARD + ARCADE GAMEPAD ====================== */
 const CHARS=' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
 function act(a){
-  if (document.getElementById('setup').classList.contains('on') || document.getElementById('report').classList.contains('on')) return;
+  if (['setup','report','export'].some(id=>document.getElementById(id).classList.contains('on'))) return;
   if (!creatorOn){
     if (a==='a') { document.getElementById('snap').classList.contains('on') ? closeSnap() : openCreator(); }
     else if (a==='b') closeSnap(); else if (a==='y') openSnap(); else if (a==='x') toggleRoster();
@@ -995,6 +1124,7 @@ addEventListener('keydown', e=>{
   const typing = e.target && (e.target.tagName==='INPUT'||e.target.tagName==='SELECT');
   if (document.getElementById('setup').classList.contains('on')){ if (e.key==='Escape') closeSetup(); return; }
   if (document.getElementById('report').classList.contains('on')){ if (e.key==='Escape') closeReport(); return; }
+  if (document.getElementById('export').classList.contains('on')){ if (e.key==='Escape') closeExport(); return; }
   const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'a',Escape:'b'};
   if (map[e.key]){ if (typing && creatorOn && row===0 && (e.key==='ArrowLeft'||e.key==='ArrowRight')) return; e.preventDefault(); act(map[e.key]); return; }
   if (typing) return;
