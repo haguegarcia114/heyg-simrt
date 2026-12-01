@@ -88,6 +88,41 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
 .stat{display:flex;justify-content:space-between;gap:10px;border-bottom:2px dashed var(--ink);font-size:20px;padding:2px 0}
 .stat b{font-weight:400;color:var(--acc)}
 #report canvas{width:100%;height:80px;image-rendering:pixelated;border:3px solid var(--ink);background:#f6faf2}
+/* ---------- minimizable AUDIO.EXE ---------- */
+#audioWin .bar .x{font-size:12px;line-height:14px}
+#audioWin.min{width:auto}
+#audioWin.min .body{display:none}
+#audioWin.min .bar{border-bottom:0}
+.modal > *{transform-origin:center center}
+/* ---------- CRT MODE (4:3 / low-res displays) ---------- */
+body.crt::after{display:none}                 /* real CRTs have their own scanlines */
+body.crt #hearts{display:none}
+body.crt #venueTag{left:10px;top:8px;min-width:0}
+body.crt #venueTag .bar{font-size:12px;padding:2px 3px 2px 7px}
+body.crt #venueTag .body{font-size:24px;padding:3px 8px 5px}
+body.crt #venueTag small{font-size:18px}
+body.crt #hud{bottom:10px;gap:18px}
+body.crt #joinWin .bar,body.crt #audioWin .bar{font-size:12px;padding:2px 3px 2px 7px}
+body.crt #joinWin .body{gap:8px;padding:5px 8px}
+body.crt .blink{font-size:14px}
+body.crt #hud .btn{font-size:12px;padding:4px 8px}
+body.crt #audioWin{width:220px}
+body.crt #audioWin.min{width:auto}
+body.crt .band{font-size:17px;grid-template-columns:36px 1fr;margin-bottom:2px}
+body.crt .band .meter{height:12px}
+body.crt #creator .wrap{grid-template-columns:260px 380px;gap:24px 22px}
+body.crt .stripes{height:236px;margin:6px}
+body.crt #preview{width:192px;height:192px}
+body.crt .row{font-size:22px;padding:1px 6px;margin-bottom:3px}
+body.crt .row .v span{min-width:120px}
+body.crt #creator .hint{display:none}
+body.crt #nameInput{width:140px;font-size:22px}
+body.crt .blink, body.crt .bar span{white-space:nowrap}
+@media (max-height:560px){
+  body.crt #venueTag .body{font-size:19px;padding:2px 7px 4px} body.crt #venueTag small{font-size:15px}
+  body.crt #venueTag .bar{display:none}
+  body.crt .blink{font-size:12px} body.crt #hud .btn{font-size:11px;padding:3px 6px}
+}
 </style>
 </head>
 <body>
@@ -99,10 +134,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
 
 <div id="hud">
   <div class="win" id="joinWin"><div class="bar"><span>JOIN.EXE</span><span><span id="cloud">LOCAL</span> · <span id="guestCount">0 IN</span></span></div>
-    <div class="body"><span class="blink" onclick="openCreator()">▶ PRESS START TO JOIN</span>
+    <div class="body"><span class="blink" onclick="openCreator()">▶ PRESS START</span>
       <button class="btn" onclick="openSnap()">SNAP</button>
       <button class="btn" onclick="toggleRoster()">GUESTS</button></div></div>
-  <div class="win" id="audioWin"><div class="bar"><span>AUDIO.EXE</span><span id="bpm">124 BPM</span></div>
+  <div class="win" id="audioWin"><div class="bar"><span>AUDIO.EXE</span><span style="display:flex;align-items:center;gap:6px"><span id="bpm">124 BPM</span><button class="x" id="audioMin" title="Minimize / restore (M)" onclick="toggleAudio()">_</button></span></div>
     <div class="body">
       <div class="band"><span>BASS</span><div class="meter" id="mBass"></div></div>
       <div class="band"><span>MID</span><div class="meter" id="mMid"></div></div>
@@ -151,6 +186,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
     <label>CREWS<input id="sCrews" placeholder="comma separated"></label>
     <label>AUTO BPM<input id="sBpm" type="number" min="70" max="180"></label>
     <label>MAX ON FLOOR<input id="sMax" type="number" min="5" max="80"></label>
+    <label>CRT MODE<select id="sCrt"><option value="auto">AUTO (4:3 screens)</option><option value="on">ON</option><option value="off">OFF</option></select></label>
     <label>EVENT ID<input id="sEventId" maxlength="48" placeholder="blank = venue + today's date"></label>
     <label>SUPABASE URL<input id="sSbUrl" placeholder="https://xxxx.supabase.co"></label>
     <label>PUBLIC KEY<input id="sSbKey" placeholder="sb_publishable_… or anon key"></label>
@@ -159,7 +195,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
       <span style="display:flex;gap:8px"><button class="btn" onclick="closeSetup()">CANCEL</button><button class="btn hot" onclick="saveSetup()">SAVE</button></span></div>
     <p id="cloudErr" style="margin-top:8px;font-size:18px;color:var(--acc);overflow-wrap:anywhere"></p>
     <button class="btn" style="margin-top:6px" onclick="retryNow()">RETRY UPLOADS NOW</button>
-    <p class="hint" style="margin-top:8px">Settings save on this machine. Shortcuts: S setup · D report · G guests · P snap · M mic.</p>
+    <p class="hint" style="margin-top:8px">Settings save on this machine. Shortcuts: S setup · D report · G guests · P snap · M audio window · Shift+M mic · C CRT mode.</p>
   </div></div></div>
 
 <div class="modal" id="report"><div class="win" style="width:min(92vw,720px)"><div class="bar"><span>REPORT.EXE</span><button class="x" onclick="closeReport()">X</button></div>
@@ -177,7 +213,7 @@ const DEFAULTS = {
   venueName:'RED LANTERN', eventName:'FRIDAY HOUSE PARTY', igHandle:'@0kComputah',
   theme:'RED LANTERN', crews:['BARKADA','BIRTHDAY','BAND','VIP','TABLE 1','DANCERS','SOLO'],
   bpm:124, maxOnFloor:40, sessionSeconds:120, idleSeconds:30, cardAutoClose:25,
-  eventId:'', supabaseUrl:'', supabaseKey:'', galleryUrl:''
+  eventId:'', supabaseUrl:'', supabaseKey:'', galleryUrl:'', crt:'auto'
 };
 const store = { get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
                 set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
@@ -213,11 +249,28 @@ const W = 640, H = 360, INK = '#0b0b0b';
 const screen = document.getElementById('screen'), sc = screen.getContext('2d');
 const buf = document.createElement('canvas'); buf.width = W; buf.height = H;
 const b = buf.getContext('2d');
-let view = {s:2, ox:0, oy:0};
+let view = {s:2, ox:0, oy:0, vw:W, cx:80};
+const crtOn = () => CONFIG.crt==='on' || (CONFIG.crt!=='off' && innerWidth/innerHeight < 1.55);
 function resize(){ screen.width = innerWidth; screen.height = innerHeight; sc.imageSmoothingEnabled = false;
-  view.s = Math.min(screen.width/W, screen.height/H);
-  view.ox = Math.floor((screen.width - W*view.s)/2); view.oy = Math.floor((screen.height - H*view.s)/2); }
+  const crt = crtOn(); document.body.classList.toggle('crt', crt);
+  view.vw = crt ? 480 : W;                                   // 4:3 window into the 16:9 venue
+  let s = Math.min(screen.width/view.vw, screen.height/H);
+  if (s >= 2) s = Math.floor(s);                             // whole-number pixels = no blur
+  view.s = s;
+  view.ox = Math.floor((screen.width - view.vw*s)/2); view.oy = Math.floor((screen.height - H*s)/2);
+  if (view.vw===W) view.cx = 0;
+  if (typeof refit==='function') refit(); }
 addEventListener('resize', resize); resize();
+// camera: follows new arrivals, pushes to the dance floor on drops, otherwise drifts slowly
+function updateCamera(now){
+  if (view.vw >= W){ view.cx = 0; return; }
+  const half = view.vw/2, maxX = W - view.vw;
+  let target = 80 + 80*Math.sin(now/22000);
+  if (me && Date.now()-me.joinedAt < 12000) target = me.x - half;
+  else if (AU.hype > .5) target = DANCE.x - half;
+  target = Math.max(0, Math.min(maxX, target));
+  view.cx += (target - view.cx) * 0.015;
+}
 
 /* ====================== 2. AUDIO ENGINE ====================== */
 const AU = {bass:0, mid:0, high:0, bpm:CONFIG.bpm, lastBeat:performance.now(), beatCount:0, phase:0, pulse:0,
@@ -598,21 +651,25 @@ function frame(now){
   for (const it of list) it.d(b);
   drawLights(b,tick);
   sc.fillStyle='#000'; sc.fillRect(0,0,screen.width,screen.height);
-  sc.drawImage(buf, view.ox, view.oy, W*view.s, H*view.s);
+  updateCamera(now); const cx = Math.round(view.cx);
+  sc.drawImage(buf, cx, 0, view.vw, H, view.ox, view.oy, view.vw*view.s, H*view.s);
   drawLabels(fl);
   if (tick%4===0) drawMeters();
   requestAnimationFrame(frame);
 }
 function drawLabels(fl){
   sc.save(); sc.textAlign='center'; sc.textBaseline='middle';
-  const fs = Math.max(10, Math.round(view.s*4.2)); sc.font = `700 ${fs}px "Silkscreen", monospace`;
+  const fs = screen.height >= 900 ? 24 : 16;                  // Silkscreen is drawn on an 8px grid: 16/24 stay sharp
+  sc.font = `700 ${fs}px "Silkscreen", monospace`; const cx = Math.round(view.cx);
   for (const g of fl){
-    const sx = Math.round(view.ox + g.x*view.s), sy = Math.round(view.oy + (g.y-(g.hairStyle===5?35:30))*view.s);
+    const sx = Math.round(view.ox + (g.x-cx)*view.s), sy = Math.round(view.oy + (g.y-(g.hairStyle===5?35:30))*view.s);
+    if (sx < -60 || sx > screen.width+60) continue;
     const w = sc.measureText(g.name).width + 10, mine = me && me.id===g.id;
-    sc.fillStyle = mine ? T.trim : INK; sc.fillRect(sx-w/2, sy-fs/2-3, w, fs+6);
-    sc.strokeStyle = '#dfe9d8'; sc.lineWidth=1; sc.strokeRect(sx-w/2+.5, sy-fs/2-2.5, w-1, fs+5);
+    const lx = Math.round(sx-w/2), ly = Math.round(sy-fs/2-4);
+    sc.fillStyle = mine ? T.trim : INK; sc.fillRect(lx, ly, Math.round(w), fs+8);
+    sc.strokeStyle = '#dfe9d8'; sc.lineWidth=2; sc.strokeRect(lx+1, ly+1, Math.round(w)-2, fs+6);
     sc.fillStyle='#fff'; sc.fillText(g.name, sx, sy);
-    if (g.chatTimer>0){ const bw = sc.measureText(g.chat).width+14, by = sy-fs-10;
+    if (g.chatTimer>0){ const bw = Math.round(sc.measureText(g.chat).width+16), by = sy-fs-12;
       sc.fillStyle='#dfe9d8'; sc.fillRect(sx-bw/2,by-fs/2-4,bw,fs+8); sc.strokeStyle=INK; sc.lineWidth=2; sc.strokeRect(sx-bw/2,by-fs/2-4,bw,fs+8);
       sc.fillRect(sx-2,by+fs/2+4,4,4); sc.fillStyle=INK; sc.fillText(g.chat,sx,by); }
   }
@@ -622,6 +679,12 @@ function meter(el,v,n){ let h=''; const f=Math.round(v*n); for(let i=0;i<n;i++) 
 const mB=document.getElementById('mBass'), mM=document.getElementById('mMid'), mH=document.getElementById('mHigh');
 function drawMeters(){ meter(mB,AU.bass,12); meter(mM,AU.mid,12); meter(mH,AU.high,12);
   document.getElementById('bpm').textContent = (AU.hype>.5?'DROP! ':'') + AU.bpm+' BPM'; }
+
+/* fit any open dialog to the screen (keeps it whole on 640x480 / 800x600) */
+function fitModal(id){ const m=document.getElementById(id); if (!m || !m.classList.contains('on')) return;
+  const el=m.firstElementChild; el.style.transform='none'; const r=el.getBoundingClientRect();
+  const k=Math.min(1.25, (innerWidth*0.97)/(r.width+20), (innerHeight*0.95)/(r.height+20)); el.style.transform=`scale(${k.toFixed(3)})`; }
+function refit(){ ['creator','snap','setup','report'].forEach(fitModal); }
 
 /* ====================== 8. CREATOR ====================== */
 const ROWS = [{k:'name',l:'NAME'},{k:'group',l:'CREW'},{k:'skin',l:'SKIN'},{k:'hairStyle',l:'HAIR'},{k:'hairColor',l:'HAIR COLOR'},
@@ -653,7 +716,7 @@ function renderTimer(){ meter(document.getElementById('tMeter'), left/CONFIG.ses
   document.getElementById('timerTxt').textContent=`${m}:${s}`;
   document.getElementById('timerRem').textContent = idle>=CONFIG.idleSeconds-10 ? `IDLE… ${CONFIG.idleSeconds-idle}s` : `${left} SEC LEFT`; }
 function openCreator(){ if (creatorOn) return; closeSnap(); creatorOn=true; sessionStart=Date.now(); logEv('session_start'); left=CONFIG.sessionSeconds; idle=0; row=0; nameEdit=false;
-  buildRows(); sync(); highlight(); renderTimer(); document.getElementById('creator').classList.add('on');
+  buildRows(); sync(); highlight(); renderTimer(); document.getElementById('creator').classList.add('on'); fitModal('creator');
   clearInterval(timer); timer=setInterval(()=>{ left--; idle++; renderTimer();
     if (idle>=CONFIG.idleSeconds) closeCreator('idle'); else if (left<=0) spawnPlayer(); },1000); }
 function closeCreator(reason){ if (creatorOn && reason!=='join') logEv('session_abandon',{reason:reason||'cancel', build:Math.round((Date.now()-sessionStart)/1000)}); creatorOn=false; clearInterval(timer); document.getElementById('creator').classList.remove('on'); }
@@ -722,7 +785,7 @@ function drawCard(g, c=cc){
 }
 let snapTimer=null, snapLeft=0;
 function openSnap(auto){ const g = me || guests[guests.length-1]; if (!g) return;
-  drawCard(g); drawGuestQR(g); logEv('card_view',{guest:g.id,auto:!!auto}); document.getElementById('snap').classList.add('on');
+  drawCard(g); drawGuestQR(g); logEv('card_view',{guest:g.id,auto:!!auto}); document.getElementById('snap').classList.add('on'); fitModal('snap');
   clearInterval(snapTimer); const hint=document.getElementById('snapHint');
   if (auto){ snapLeft=CONFIG.cardAutoClose; snapTimer=setInterval(()=>{ hint.textContent=`SNAP A PHOTO! CLOSING IN ${snapLeft}s`; if (--snapLeft<0) closeSnap(); },1000); }
   else hint.textContent='SNAP A PHOTO OF THE SCREEN!'; }
@@ -849,7 +912,7 @@ function openReport(){ closeSetup(); const s2=summary();
   const ks=Object.keys(s2.checkinsPer15).map(Number).sort((a,z)=>a-z), jv=[];
   if (ks.length) for (let k=ks[0]; k<=ks[ks.length-1]; k+=900000) jv.push(s2.checkinsPer15[k]||0);
   bars('repJoins', jv); bars('repEnergy', s2.energyPerMin.map(e=>e.e));
-  document.getElementById('report').classList.add('on'); }
+  document.getElementById('report').classList.add('on'); fitModal('report'); }
 function closeReport(){ document.getElementById('report').classList.remove('on'); }
 function download(name, text, type){ const a=document.createElement('a'); a.download=name; a.href=URL.createObjectURL(new Blob([text],{type})); a.click(); }
 function exportCSV(){ const keys=['iso','type','event','guest','crew','build','reason','e','bass','mid','high','bpm','mic','onFloor'];
@@ -868,19 +931,22 @@ let rosterOn=false; function toggleRoster(){ rosterOn=!rosterOn; document.getEle
 function openSetup(){ const $=id=>document.getElementById(id);
   $('sTheme').innerHTML = Object.keys(THEMES).map(k=>`<option ${k===CONFIG.theme?'selected':''}>${k}</option>`).join('');
   $('sVenue').value=CONFIG.venueName; $('sEvent').value=CONFIG.eventName; $('sCrews').value=CONFIG.crews.join(', '); $('sBpm').value=CONFIG.bpm; $('sMax').value=CONFIG.maxOnFloor; $('sEventId').value=CONFIG.eventId; $('sSbUrl').value=CONFIG.supabaseUrl; $('sSbKey').value=CONFIG.supabaseKey; $('sGallery').value=CONFIG.galleryUrl;
-  $('clearBtn').textContent='CLEAR GUESTS'; cloudStatus(); $('setup').classList.add('on'); }
+  $('sCrt').value=CONFIG.crt; $('clearBtn').textContent='CLEAR GUESTS'; cloudStatus(); $('setup').classList.add('on'); fitModal('setup'); }
 function closeSetup(){ document.getElementById('setup').classList.remove('on'); }
 function saveSetup(){ const $=id=>document.getElementById(id);
   CONFIG.venueName=$('sVenue').value.toUpperCase()||DEFAULTS.venueName; CONFIG.eventName=$('sEvent').value.toUpperCase()||DEFAULTS.eventName;
   CONFIG.theme=$('sTheme').value; CONFIG.crews=$('sCrews').value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean).slice(0,10); if(!CONFIG.crews.length) CONFIG.crews=DEFAULTS.crews;
   CONFIG.bpm=Math.min(180,Math.max(70,+$('sBpm').value||124)); CONFIG.maxOnFloor=Math.min(80,Math.max(5,+$('sMax').value||40));
   draft.group=Math.min(draft.group,CONFIG.crews.length-1);
-  CONFIG.eventId=slug($('sEventId').value); CONFIG.supabaseUrl=(()=>{ const u=$('sSbUrl').value.trim(), d=u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i); if (d) return `https://${d[1]}.supabase.co`; const m=u.match(/^https?:\/\/[^/]+/i); return m?m[0].replace(/^http:/,'https:'):u; })(); CONFIG.supabaseKey=$('sSbKey').value.trim(); CONFIG.galleryUrl=normUrl($('sGallery').value); sb=null;
-  const {venueName,eventName,theme,crews,bpm,maxOnFloor,eventId,supabaseUrl,supabaseKey,galleryUrl}=CONFIG; store.set('okc_config',{venueName,eventName,theme,crews,bpm,maxOnFloor,eventId,supabaseUrl,supabaseKey,galleryUrl}); cloudStatus(); flushUploads();
+  CONFIG.eventId=slug($('sEventId').value); CONFIG.supabaseUrl=(()=>{ const u=$('sSbUrl').value.trim(), d=u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i); if (d) return `https://${d[1]}.supabase.co`; const m=u.match(/^https?:\/\/[^/]+/i); return m?m[0].replace(/^http:/,'https:'):u; })(); CONFIG.supabaseKey=$('sSbKey').value.trim(); CONFIG.galleryUrl=normUrl($('sGallery').value); CONFIG.crt=$('sCrt').value; sb=null;
+  const {venueName,eventName,theme,crews,bpm,maxOnFloor,eventId,supabaseUrl,supabaseKey,galleryUrl,crt}=CONFIG; store.set('okc_config',{venueName,eventName,theme,crews,bpm,maxOnFloor,eventId,supabaseUrl,supabaseKey,galleryUrl,crt}); resize(); cloudStatus(); flushUploads();
   applyTheme(); closeSetup(); }
 function clearGuests(){ const b=document.getElementById('clearBtn'); if (b.textContent!=='SURE? CLICK AGAIN'){ b.textContent='SURE? CLICK AGAIN'; return; }
   guests=[]; me=null; save(); b.textContent='CLEARED'; }
-Object.assign(window,{toggleRoster,openSetup,closeSetup,saveSetup,clearGuests});
+function toggleAudio(force){ const w=document.getElementById('audioWin'); const min = (typeof force==='boolean') ? force : !w.classList.contains('min');
+  w.classList.toggle('min', min); document.getElementById('audioMin').textContent = min ? '□' : '_'; store.set('okc_audiomin', min); }
+function toggleCrt(){ CONFIG.crt = crtOn() ? 'off' : 'on'; const c=store.get('okc_config',{}); c.crt=CONFIG.crt; store.set('okc_config',c); resize(); }
+Object.assign(window,{toggleRoster,openSetup,closeSetup,saveSetup,clearGuests,toggleAudio,toggleCrt});
 
 /* ====================== 11. INPUT: KEYBOARD + ARCADE GAMEPAD ====================== */
 const CHARS=' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
@@ -915,7 +981,7 @@ addEventListener('keydown', e=>{
   const k=e.key.toLowerCase();
   if (k===' ' && !creatorOn){ e.preventDefault(); act('a'); }
   else if (k==='r' && creatorOn) act('x');
-  else if (!creatorOn){ if (k==='p') act('y'); else if (k==='g') act('x'); else if (k==='s') openSetup(); else if (k==='d') openReport(); else if (k==='m') toggleMic(); }
+  else if (!creatorOn){ if (k==='p') act('y'); else if (k==='g') act('x'); else if (k==='s') openSetup(); else if (k==='d') openReport(); else if (k==='m'){ e.shiftKey ? toggleMic() : toggleAudio(); } else if (k==='c') toggleCrt(); }
 });
 // arcade sticks usually enumerate as gamepads: stick/d-pad + A B X Y
 const padPrev = {};
@@ -931,7 +997,7 @@ function pollPad(){
 
 /* ====================== BOOT ====================== */
 document.getElementById('hearts').innerHTML = [0,1,2].map(()=>`<svg width="35" height="30" viewBox="0 0 7 6" shape-rendering="crispEdges"><path fill="var(--acc)" d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z"/></svg>`).join('');
-applyTheme(); load(); cloudStatus(); flushUploads(); requestAnimationFrame(frame);
+applyTheme(); toggleAudio(store.get('okc_audiomin', crtOn())); load(); cloudStatus(); flushUploads(); requestAnimationFrame(frame);
 }
 </script>
 </body>
